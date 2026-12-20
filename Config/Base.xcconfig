@@ -1,0 +1,11 @@
+// Shared build settings. Local overrides (Team ID, bundle prefix) go to Local.xcconfig.
+BUNDLE_ID_PREFIX = dev.local
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+MACOSX_DEPLOYMENT_TARGET = 15.0
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+ENABLE_HARDENED_RUNTIME = NO
+#include? "Local.xcconfig"

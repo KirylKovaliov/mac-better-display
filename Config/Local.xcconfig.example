@@ -1,0 +1,5 @@
+// Copy this file to Local.xcconfig and put in your Team ID (Xcode → Settings → Accounts).
+// Without it the build is signed ad-hoc, and the Accessibility permission resets on every build.
+DEVELOPMENT_TEAM = XXXXXXXXXX
+CODE_SIGN_IDENTITY = Apple Development
+BUNDLE_ID_PREFIX = io.github.yourname
