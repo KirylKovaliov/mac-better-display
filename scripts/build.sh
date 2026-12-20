@@ -8,14 +8,17 @@ if [[ "$CONFIG" != "Debug" && "$CONFIG" != "Release" ]]; then
   exit 2
 fi
 
-"$REPO_ROOT/scripts/generate.sh"
+# Interface: stdout carries only the built .app path (run.sh captures it),
+# all build output goes to stderr.
+"$REPO_ROOT/scripts/generate.sh" 1>&2
 
 xcodebuild \
   -project "$REPO_ROOT/MacBetterDisplay.xcodeproj" \
   -scheme MacBetterDisplay \
   -configuration "$CONFIG" \
+  -destination "platform=macOS,arch=arm64" \
   -derivedDataPath "$REPO_ROOT/build/DerivedData" \
-  build
+  build 1>&2
 
 APP="$REPO_ROOT/build/DerivedData/Build/Products/$CONFIG/MacBetterDisplay.app"
 if [[ ! -d "$APP" ]]; then
