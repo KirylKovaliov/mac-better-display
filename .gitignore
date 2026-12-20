@@ -1,0 +1,16 @@
+# Сгенерированные артефакты сборки
+build/
+DerivedData/
+.build/
+.swiftpm/
+
+# XcodeGen генерирует проект — в репозитории только project.yml
+*.xcodeproj/
+
+# Локальные настройки сборки (Team ID, bundle prefix)
+Config/Local.xcconfig
+
+# Служебные файлы
+.DS_Store
+xcuserdata/
+*.xcuserstate
