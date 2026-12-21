@@ -26,12 +26,16 @@ DDC/CI и MCCS, исходники [MonitorControl](https://github.com/MonitorCo
 1. Для каждого онлайн-дисплея: `CoreDisplay_DisplayCreateInfoDictionary(id)["IODisplayLocation"]`
    — путь его `IOMobileFramebufferShim`, например
    `IOService:/AppleARMPE/arm-io@10F00000/AppleSoCIO/dispext0@B0000000/IOMobileFramebufferShim`.
-2. Обойти плоскость IOService в глубину (`IORegistryEntryCreateIterator(…, kIORegistryIterateRecursively)`
-   от корня), запоминая путь последнего встреченного `IOMobileFramebufferShim`
-   (`IORegistryEntryGetPath(entry, kIOServicePlane, …)`).
-3. Встретив `DCPAVServiceProxy` с `Location == External`, связать его с последним
-   фреймбуфером. На машине разработчика это проверено по порядку обхода (см. `hardware.md`).
-4. Дисплей с совпадающим `IODisplayLocation` получает этот сервис.
+2. Проверено на macOS 27.3 (`mbd-probe ddc services`): имя узла сервиса содержит тот же
+   токен порта, что и путь фреймбуфера, — `…/dispext0:dcpav-service-epic:0/DCPAVServiceProxy`
+   ↔ `…/dispext0@B0000000/IOMobileFramebufferShim`. Сопоставление: вынуть токен
+   (`disp0`/`dispext0`/`dispext1`) с обеих сторон и сравнить — обход IORegistry в глубину
+   не нужен. Встроенный экран даёт пару `disp0` ↔ `disp0:dcpav-service-epic:0`
+   (`Location == Embedded`), к DDC он не применяется.
+3. Запасной сопоставитель (реализован в `DDCServiceLocator`): если токен не вынимается,
+   при ровно одном несопоставленном дисплее и одном свободном сервисе — принудительная
+   пара 1:1 с проверкой, что `EDID UUID` фреймбуфера и `CGDisplayVendorNumber` дают
+   одного вендора. Любая неопределённость — сервис остаётся не сопоставлен.
 
 Запасной способ, если путь не совпал (другая версия macOS, доки): сравнить `EDID UUID`
 фреймбуфера с данными CoreGraphics. Формат `EDID UUID`: первые 4 байта —
