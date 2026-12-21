@@ -5,8 +5,17 @@ import Darwin
 public enum PrivateLibrary: String {
     case skyLight = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
     case displayServices = "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"
-    case coreDisplay = "/System/Library/PrivateFrameworks/CoreDisplay.framework/CoreDisplay"
+    /// macOS 27 moved CoreDisplay from PrivateFrameworks to the public directory.
+    case coreDisplay = "/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay"
     case ioKit = "/System/Library/Frameworks/IOKit.framework/IOKit"
+
+    /// Locations tried after the primary path when the OS layout differs (docs/reference/private-apis.md).
+    var alternatePaths: [String] {
+        switch self {
+        case .coreDisplay: ["/System/Library/PrivateFrameworks/CoreDisplay.framework/CoreDisplay"]
+        default: []
+        }
+    }
 }
 
 public protocol SymbolResolver: Sendable {
@@ -20,12 +29,13 @@ public struct DlsymResolver: SymbolResolver {
     public init() {}
 
     public func resolve(_ name: String, in library: PrivateLibrary) -> UnsafeMutableRawPointer? {
-        guard let handle = dlopen(library.rawValue, RTLD_LAZY | RTLD_LOCAL),
-              let sym = dlsym(handle, name) else {
-            Log.privateAPI.error("Missing symbol \(name, privacy: .public) in \(library.rawValue, privacy: .public)")
-            return nil
+        for path in [library.rawValue] + library.alternatePaths {
+            if let handle = dlopen(path, RTLD_LAZY | RTLD_LOCAL), let sym = dlsym(handle, name) {
+                return sym
+            }
         }
-        return sym
+        Log.privateAPI.error("Missing symbol \(name, privacy: .public) in \(library.rawValue, privacy: .public)")
+        return nil
     }
 }
 
