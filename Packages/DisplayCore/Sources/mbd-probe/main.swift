@@ -1,3 +1,4 @@
+import DisplayCore
 import Foundation
 
 let version = "0.1.0"
@@ -6,22 +7,60 @@ func printHelp() {
     print("""
     mbd-probe \(version) — display debugging utility for MacBetterDisplay
 
-    Usage: mbd-probe <command>
+    Usage: mbd-probe <command> [arguments]
 
     Commands:
-      help    Show this help
+      displays                              Table of all displays
+      modes <id> [--json]                   All modes of a display
+      ddc services                          DCPAVServiceProxy services and matching
+      ddc get <id> <vcp>                    Read a VCP feature (hex 0x10 or decimal)
+      ddc set <id> <vcp> <value>            Write a VCP feature
+      power off <id> --revert-after <sec>   Disable a display via SkyLight, then restore
+      power on <id>                         Enable a display
+      brightness get <id>                   DisplayServices brightness (built-in/Apple)
+      brightness set <id> <0…1>             Set DisplayServices brightness
+      events                                Print reconfiguration/lid/power events (Ctrl-C)
+      keys                                  Print media key events (Ctrl-C, needs Accessibility)
 
-    Debug commands (displays, modes, ddc, power, brightness, events, keys)
-    arrive with phase 1, see docs/phases/01-inventory-and-spikes.md.
+    <id> accepts decimal or hex display ids (0x2).
     """)
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-switch arguments.first {
-case nil, "help", "-h", "--help":
-    printHelp()
-default:
-    FileHandle.standardError.write(Data("mbd-probe: unknown command '\(arguments[0])'\n\n".utf8))
+
+guard let command = arguments.first else {
     printHelp()
     exit(2)
 }
+
+let rest = Array(arguments.dropFirst())
+
+// Top-level state is MainActor-isolated, so the non-Sendable MainActor services live here.
+let system = CGDisplaySystem()
+let registry = IORegistryReader()
+
+let status: Int32
+switch command {
+case "help", "-h", "--help":
+    printHelp()
+    status = 0
+case "displays":
+    status = displaysCommand(system: system, registry: registry)
+case "modes":
+    status = modesCommand(system: system, arguments: rest)
+case "ddc":
+    status = ddcCommand(system: system, registry: registry, arguments: rest)
+case "power":
+    status = powerCommand(system: system, arguments: rest)
+case "brightness":
+    status = brightnessCommand(arguments: rest)
+case "events":
+    status = eventsCommand(registry: registry)
+case "keys":
+    status = keysCommand()
+default:
+    FileHandle.standardError.write(Data("mbd-probe: unknown command '\(command)'\n\n".utf8))
+    printHelp()
+    status = 2
+}
+exit(status)
