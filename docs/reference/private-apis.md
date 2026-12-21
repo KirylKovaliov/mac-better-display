@@ -18,8 +18,17 @@ import Darwin
 enum PrivateLibrary: String {
     case skyLight        = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
     case displayServices = "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"
-    case coreDisplay     = "/System/Library/PrivateFrameworks/CoreDisplay.framework/CoreDisplay"
+    case coreDisplay     = "/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay"
     case ioKit           = "/System/Library/Frameworks/IOKit.framework/IOKit"
+
+    /// macOS 27 перенёс CoreDisplay из PrivateFrameworks в публичную директорию; на
+    /// старых системах резервируется старый путь. Найденное записываем сюда.
+    var alternatePaths: [String] {
+        switch self {
+        case .coreDisplay: ["/System/Library/PrivateFrameworks/CoreDisplay.framework/CoreDisplay"]
+        default: []
+        }
+    }
 }
 
 public protocol SymbolResolver: Sendable {
@@ -30,12 +39,13 @@ public protocol SymbolResolver: Sendable {
 public struct DlsymResolver: SymbolResolver {
     public init() {}
     public func resolve(_ name: String, in library: PrivateLibrary) -> UnsafeMutableRawPointer? {
-        guard let handle = dlopen(library.rawValue, RTLD_LAZY | RTLD_LOCAL),
-              let sym = dlsym(handle, name) else {
-            Log.privateAPI.error("Missing symbol \(name, privacy: .public) in \(library.rawValue, privacy: .public)")
-            return nil
+        for path in [library.rawValue] + library.alternatePaths {
+            if let handle = dlopen(path, RTLD_LAZY | RTLD_LOCAL), let sym = dlsym(handle, name) {
+                return sym
+            }
         }
-        return sym
+        Log.privateAPI.error("Missing symbol \(name, privacy: .public) in \(library.rawValue, privacy: .public)")
+        return nil
     }
 }
 
@@ -115,6 +125,12 @@ typealias CDCreateInfoDictionaryFn = @convention(c) (CGDirectDisplayID) -> Unman
 IORegistry), `kCGDisplayUUID`, `DisplayVendorID`, `DisplayProductID`, `DisplaySerialNumber`,
 `DisplayYearManufacture`, `DisplayWeekManufacture`, `DisplayProductName` (словарь
 локализаций), `kDisplayTransportType`, `kCGDisplayIsVirtualDevice`, `kCGDisplayIsAirPlay`.
+
+Находка (macOS 27.3): фреймворк переехал — файл лежит в
+`/System/Library/Frameworks/CoreDisplay.framework/`, старый путь в `PrivateFrameworks`
+`dlopen` больше не открывает (`not in dyld cache`), поэтому у `.coreDisplay` два пути
+в `PrivateLibrary.alternatePaths`. `IOService:/…/IOMobileFramebufferShim` из
+`IODisplayLocation` резолвится `IORegistryEntryFromPath` без вариантов.
 
 ## IOKit: IOAVService (DDC на Apple Silicon)
 
