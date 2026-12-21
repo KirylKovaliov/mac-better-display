@@ -12,13 +12,16 @@ DDC, модель данных, внутренние протоколы `core-ap
 
 ## Текущее состояние
 
-План готов, реализация не начата. Корневые `Package.swift` и `Sources/` — стартовый каркас,
-который не собирается; на этапе 0 код переносится в `Packages/DisplayCore`, а эти файлы
-удаляются. Следующий шаг: [этап 0](docs/phases/00-setup.md).
+Этап 0 выполнен (ветка `phase-0-setup`, accepted): генерируемый XcodeGen-проект, пакет
+`Packages/DisplayCore` (Support: `Log`, `PrivateSymbols`, `AppSettings`; заготовка
+`Inventory/` из старого каркаса; `mbd-probe help`), каркас приложения в строке меню,
+скрипты сборки/теста, тесты зелёные. Корневые `Package.swift` и `Sources/` удалены.
+Подпись пока ad-hoc: `Config/Local.xcconfig` с Team ID не создан.
+Следующий шаг: [этап 1](docs/phases/01-inventory-and-spikes.md).
 
 Обновляйте этот раздел в конце каждого этапа: какой этап закончен, что дальше.
 
-## Команды (после этапа 0)
+## Команды
 
 ```bash
 scripts/generate.sh            # xcodegen → MacBetterDisplay.xcodeproj

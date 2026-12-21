@@ -202,15 +202,15 @@ let package = Package(
 
 ## Критерии приёмки
 
-- [ ] `scripts/generate.sh` создаёт `MacBetterDisplay.xcodeproj`; повторный запуск ничего
+- [x] `scripts/generate.sh` создаёт `MacBetterDisplay.xcodeproj`; повторный запуск ничего
       не меняет в отслеживаемых файлах.
-- [ ] `scripts/build.sh` и `scripts/build.sh Release` завершаются успешно, без
+- [x] `scripts/build.sh` и `scripts/build.sh Release` завершаются успешно, без
       предупреждений строгого параллелизма.
-- [ ] `scripts/test.sh` зелёный.
-- [ ] `swift run --package-path Packages/DisplayCore mbd-probe help` печатает справку.
-- [ ] **[пользователь]** После `scripts/run.sh` в строке меню есть иконка, в Dock — нет;
+- [x] `scripts/test.sh` зелёный.
+- [x] `swift run --package-path Packages/DisplayCore mbd-probe help` печатает справку.
+- [x] **[пользователь]** После `scripts/run.sh` в строке меню есть иконка, в Dock — нет;
       меню открывается; «Настройки…» открывает окно поверх остальных; «Выйти» закрывает.
-- [ ] `git status` после сборки чистый (всё сгенерированное в `.gitignore`).
+- [x] `git status` после сборки чистый (всё сгенерированное в `.gitignore`).
 
 ## Подводные камни
 
