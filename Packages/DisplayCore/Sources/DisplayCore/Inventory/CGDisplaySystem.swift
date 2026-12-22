@@ -85,10 +85,19 @@ public final class CGDisplaySystem: DisplaySystem {
         )
     }
 
-    /// Finds the `CGDisplayMode` object matching a stored `DisplayMode` by session mode id.
+    /// Finds the `CGDisplayMode` object for a stored `DisplayMode`: session mode id first,
+    /// then size + refresh (±0.5 Hz) — after a re-plug `ioModeID` may be stale while the
+    /// mode itself still exists (docs/phases/02-modes.md, task 2.2).
     static func cgMode(for displayMode: DisplayMode, of id: CGDirectDisplayID) -> CGDisplayMode? {
         let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
         guard let raw = CGDisplayCopyAllDisplayModes(id, options) as? [CGDisplayMode] else { return nil }
-        return raw.first { $0.ioDisplayModeID == displayMode.ioModeID }
+        if let byID = raw.first(where: { $0.ioDisplayModeID == displayMode.ioModeID }) {
+            return byID
+        }
+        let spec = ModeSpec(mode: displayMode)
+        return raw
+            .filter { spec.matches(modeInfo($0)) }
+            .min { abs($0.refreshRate - displayMode.refreshRate)
+                < abs($1.refreshRate - displayMode.refreshRate) }
     }
 }
