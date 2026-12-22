@@ -17,6 +17,8 @@ func printHelp() {
       ddc set <id> <vcp> <value>            Write a VCP feature
       power off <id> --revert-after <sec>   Disable a display via SkyLight, then restore
       power on <id>                         Enable a display
+      mirror off <id>                       Remove mirroring from a display
+      mirror <id> <source>                  Mirror a display onto source
       brightness get <id>                   DisplayServices brightness (built-in/Apple)
       brightness set <id> <0…1>             Set DisplayServices brightness
       events                                Print reconfiguration/lid/power events (Ctrl-C)
@@ -52,6 +54,8 @@ case "ddc":
     status = ddcCommand(system: system, registry: registry, arguments: rest)
 case "power":
     status = powerCommand(system: system, arguments: rest)
+case "mirror":
+    status = mirrorCommand(system: system, arguments: rest)
 case "brightness":
     status = brightnessCommand(arguments: rest)
 case "events":

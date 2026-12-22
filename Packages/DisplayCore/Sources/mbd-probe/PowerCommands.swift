@@ -14,6 +14,44 @@ func powerCommand(system: CGDisplaySystem, arguments: [String]) -> Int32 {
     }
 }
 
+/// Mirror changes for the phase 3 spikes: `mirror off <id>` removes mirroring
+/// (`kCGNullDirectDisplay`), `mirror <id> <source>` makes `id` mirror `source`.
+/// Never leaves a screen dark — System Settings can always restore the layout.
+@MainActor
+func mirrorCommand(system: CGDisplaySystem, arguments: [String]) -> Int32 {
+    let (targetText, sourceText): (String, String?)
+    if arguments.first == "off", arguments.count == 2 {
+        (targetText, sourceText) = (arguments[1], nil)
+    } else if arguments.count == 2 {
+        (targetText, sourceText) = (arguments[0], arguments[1])
+    } else {
+        return fail("usage: mbd-probe mirror off <id> | mirror <id> <source>")
+    }
+    guard let target = parseDisplayID(targetText) else {
+        return fail("bad display id")
+    }
+    var source: CGDirectDisplayID?
+    if let sourceText {
+        guard let parsed = parseDisplayID(sourceText), parsed != target else {
+            return fail("bad or self-referential source id")
+        }
+        source = parsed
+    }
+    do {
+        let transaction = try system.begin()
+        try transaction.setMirror(of: target, source: source)
+        try transaction.commit(.forSession)
+        if let source {
+            print("display 0x\(String(target, radix: 16)) now mirrors 0x\(String(source, radix: 16))")
+        } else {
+            print("display 0x\(String(target, radix: 16)) mirroring removed")
+        }
+        return 0
+    } catch {
+        return fail("mirror change failed: \(error)")
+    }
+}
+
 @MainActor
 private func powerOn(system: CGDisplaySystem, arguments: [String]) -> Int32 {
     guard arguments.count == 1, let id = parseDisplayID(arguments[0]) else {
