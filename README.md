@@ -1,26 +1,26 @@
 # MacBetterDisplay
 
-Меню-утилита для macOS: режимы дисплеев, раскладка, профили с автоприменением,
-выключение встроенного экрана, яркость и громкость по DDC/CI, глобальные горячие
-клавиши. Хобби-проект, цель — заменять нужную часть BetterDisplay.
+A macOS menu bar utility: display modes, arrangement, profiles with auto-applying,
+turning off the built-in display, DDC/CI brightness and volume, global hotkeys.
+A hobby project aiming to replace the part of BetterDisplay you actually need.
 
-**Проект в разработке.** Порядок разработки и архитектура — в [`docs/PLAN.md`](docs/PLAN.md).
+**Project under development.** Development order and architecture — see [`docs/PLAN.md`](docs/PLAN.md).
 
-## Требования
+## Requirements
 
 - Apple Silicon, macOS 15+
-- Xcode (текущая версия разработки — 27.3)
+- Xcode (current development version — 27.3)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
-## Сборка и запуск
+## Build and run
 
 ```bash
-scripts/generate.sh            # сгенерировать MacBetterDisplay.xcodeproj
+scripts/generate.sh            # generate MacBetterDisplay.xcodeproj
 scripts/build.sh [Debug|Release]
-scripts/run.sh                 # собрать Debug и запустить
-scripts/test.sh                # тесты Packages/DisplayCore
+scripts/run.sh                 # build Debug and launch
+scripts/test.sh                # tests for Packages/DisplayCore
 ```
 
-Подпись по умолчанию — ad-hoc. Для подписи Personal Team (нужно для стабильных
-разрешений Accessibility) скопируйте `Config/Local.xcconfig.example` в
-`Config/Local.xcconfig` и впишите свой Team ID.
+Signing defaults to ad-hoc. For Personal Team signing (required for stable
+Accessibility permissions), copy `Config/Local.xcconfig.example` to
+`Config/Local.xcconfig` and fill in your Team ID.

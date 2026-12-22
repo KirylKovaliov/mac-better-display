@@ -1,14 +1,15 @@
-# Этап 3. Выключение встроенного экрана
+# Phase 3. Turning off the built-in display
 
-**Цель:** выключать и включать встроенный экран, когда подключены внешние, без зеркалирования
-и физического закрытия крышки. С защитами, которые не дают остаться без экрана.
+**Goal:** turn the built-in display off and on when external displays are connected, without
+mirroring or physically closing the lid. With safeguards that keep you from ending up without
+a screen.
 
-**Предусловия:** этапы 1 и 2 (`PendingChange`, `ModeController`, `ArrangementMath.makeMain`);
-результаты разведки пунктов 4–6 этапа 1 в `hardware.md`.
+**Prerequisites:** phases 1 and 2 (`PendingChange`, `ModeController`, `ArrangementMath.makeMain`);
+the reconnaissance results of phase 1 items 4–6 in `hardware.md`.
 
-## Задачи
+## Tasks
 
-### 3.1 Протокол и реализации (`Power/`)
+### 3.1 Protocol and implementations (`Power/`)
 
 ```swift
 @MainActor
@@ -19,118 +20,118 @@ public protocol PowerControlling: AnyObject {
 }
 ```
 
-- `SkyLightPowerController` — основной путь, `CGSConfigureDisplayEnabled` по
-  `private-apis.md`, завершение транзакции с `.forSession`.
-  Если дисплей в наборе зеркалирования — сначала отдельной транзакцией снять зеркалирование.
-- `MirrorDimPowerController` — запасной путь: сделать встроенный зеркалом главного
-  внешнего (`CGConfigureDisplayMirrorOfDisplay`) и поставить яркость 0 через DisplayServices,
-  запомнив прежние яркость и раскладку; при включении — восстановить.
-- Выбор реализации: `AppSettings.powerMethod` (`auto` — SkyLight, если символ есть и
-  разведка подтвердила работу; иначе запасной путь); пользователь может переключить метод
-  в настройках (этап 7).
-- Обе реализации дают дисплею `PowerState` (`core-api.md`): `.offSkyLight` или
-  `.offMirrorDim`. Для сторожа, охранника и UI оба состояния значат «выключен нами»,
-  хотя при `.offMirrorDim` система считает дисплей активным.
+- `SkyLightPowerController` — the primary path, `CGSConfigureDisplayEnabled` per
+  `private-apis.md`, completing the transaction with `.forSession`.
+  If the display is in a mirror set — first remove the mirroring with a separate transaction.
+- `MirrorDimPowerController` — the fallback path: make the built-in a mirror of the main
+  external display (`CGConfigureDisplayMirrorOfDisplay`) and set brightness to 0 via
+  DisplayServices, remembering the previous brightness and arrangement; turn it back on by
+  restoring them.
+- Choosing the implementation: `AppSettings.powerMethod` (`auto` — SkyLight if the symbol
+  exists and reconnaissance confirmed it works; otherwise the fallback path); the user can
+  switch the method in settings (phase 7).
+- Both implementations give the display a `PowerState` (`core-api.md`): `.offSkyLight` or
+  `.offMirrorDim`. For the watchdog, the guard and the UI both states mean "turned off by us",
+  although with `.offMirrorDim` the system considers the display active.
 
-### 3.2 Охранник (`Power/PowerGuard.swift`, чистый код)
+### 3.2 Guard (`Power/PowerGuard.swift`, pure code)
 
-`PowerGuard.validate(final:snapshot:) -> Result<Void, PowerError>` проверяет **итоговое**
-состояние питания всех дисплеев, а не одно действие. Так один и тот же охранник проверяет
-и кнопку в меню, и план профиля целиком (этап 5).
+`PowerGuard.validate(final:snapshot:) -> Result<Void, PowerError>` checks the **final** power
+state of all displays, not a single action. This way the same guard checks both a menu button
+and an entire profile plan (phase 5).
 
-- Ошибка, если в итоге нет ни одного дисплея с `PowerState.on`, который активен
-  (не зеркало) и подключён.
-- Ошибка `lidClosed` при попытке выключить встроенный с закрытой крышкой (UI показывает
-  это как недоступность, а не как сбой).
-- Охранник ничего не выполняет. Если выключаемый дисплей главный, `PowerController` сам
-  планирует перед выключением отдельную транзакцию `ArrangementMath.makeMain` для другого
-  включённого дисплея.
-- Выключать разрешено любой дисплей, но в UI на этом этапе кнопка есть только у встроенного.
+- Error if the final result has not a single display with `PowerState.on` that is active
+  (not a mirror) and connected.
+- `lidClosed` error when trying to turn the built-in off with the lid closed (the UI shows
+  this as unavailability, not as a failure).
+- The guard executes nothing. If the display being turned off is the main one,
+  `PowerController` itself plans a separate `ArrangementMath.makeMain` transaction for another
+  powered-on display before the turn-off.
+- Any display may be turned off, but in the UI at this phase the button exists only for the
+  built-in.
 
-### 3.3 Память отключённых (`Power/DisabledDisplaysStore.swift`)
+### 3.3 Memory of disabled displays (`Power/DisabledDisplaysStore.swift`)
 
-- Список `DisabledDisplayRecord` (`data-model.md`) в `UserDefaults` (`disabledDisplays`).
-- `DisplayInventory` добавляет эти дисплеи в снимок с соответствующим `powerState`, даже
-  если система их больше не перечисляет.
-- При запуске приложения: если в списке есть дисплеи — проверить их фактическое состояние;
-  сразу предложить в меню «Включить встроенный экран». Для `.forSession` после перезагрузки
-  дисплей уже включён — очистить запись.
+- A list of `DisabledDisplayRecord` (`data-model.md`) in `UserDefaults` (`disabledDisplays`).
+- `DisplayInventory` adds these displays to the snapshot with the corresponding `powerState`,
+  even if the system no longer lists them.
+- On app launch: if the list contains displays — check their actual state; immediately offer
+  "Turn built-in display on" in the menu. For `.forSession`, after a reboot the display is
+  already on — clear the record.
 
-### 3.4 Сторож (`Power/PowerWatchdog.swift`)
+### 3.4 Watchdog (`Power/PowerWatchdog.swift`)
 
-Подписан на `SnapshotHub` с приоритетом `safety` (раньше всех). Срабатывает **без
-задержки** автопрофилей, но после слияния пачки событий (300 мс):
+Subscribed to `SnapshotHub` with `safety` priority (before everyone). Fires **without** the
+auto-profile delay, but after coalescing the burst of events (300 ms):
 
-- если не осталось ни одного дисплея с `PowerState.on`, который активен и подключён
-  (`.offMirrorDim` не считается включённым) → включить встроенный (или любой отключённый,
-  если встроенного нет);
-- после пробуждения: сверить фактическое состояние с намерением в `DisabledDisplaysStore`;
-  если система вернула встроенный, а внешние на месте — повторно выключить (поведение
-  управляется настройкой «Держать встроенный выключенным после сна», по умолчанию вкл);
-- открытие крышки при отключённом встроенном: не включать (по умолчанию), но правило этапа 5
-  может это переопределить.
+- if not a single display with `PowerState.on` that is active and connected remains
+  (`.offMirrorDim` does not count as on) → turn the built-in on (or any disabled display,
+  if there is no built-in);
+- after wake: compare the actual state with the intent in `DisabledDisplaysStore`; if the
+  system returned the built-in and the external displays are in place — turn it off again
+  (the behavior is controlled by the "Keep built-in off after sleep" setting, on by default);
+- opening the lid while the built-in is disabled: do not turn it on (by default), but a phase
+  5 rule can override this.
 
-### 3.5 Подтверждение и аварийный сброс
+### 3.5 Confirmation and emergency reset
 
-- Выключение из меню показывает панель подтверждения из этапа 2 на главном внешнем
-  дисплее: «Встроенный экран выключен. Оставить? 15 с».
-- `EmergencyReset` (`Power/EmergencyReset.swift`): включить всё из
-  `DisabledDisplaysStore`, снять запомненное зеркалирование, восстановить яркость
-  встроенного, для каждого дисплея с непригодным режимом — поставить `isDefault` режим.
-- Точки входа: пункт меню «Аварийный сброс» (с Option в меню), хоткей (этап 6), запуск
-  приложения с зажатой Option (`NSEvent.modifierFlags.contains(.option)` в
+- Turning off from the menu shows the confirmation panel from phase 2 on the main external
+  display: "Built-in display is off. Keep it? 15 s".
+- `EmergencyReset` (`Power/EmergencyReset.swift`): turn everything from
+  `DisabledDisplaysStore` on, remove the remembered mirroring, restore the built-in
+  brightness, and for each display with an unusable mode — set the `isDefault` mode.
+- Entry points: the "Emergency Reset" menu item (with Option in the menu), a hotkey (phase 6),
+  launching the app with Option held (`NSEvent.modifierFlags.contains(.option)` in
   `applicationDidFinishLaunching`).
 
-### 3.6 Завершение приложения
+### 3.6 App termination
 
-- `AppDelegate.applicationWillTerminate`: если `reenableOnQuit` (по умолчанию вкл) — включить
-  все дисплеи из `DisabledDisplaysStore` и очистить список. Причина: без запущенного
-  сторожа выдернутые внешние мониторы оставят пользователя без экрана до выхода из системы.
-- Если разведка (этап 1, пункт 6) покажет, что macOS сама включает встроенный, когда
-  внешних не осталось, значение по умолчанию можно сменить на «выкл» — записать решение в
+- `AppDelegate.applicationWillTerminate`: if `reenableOnQuit` (on by default) — turn on all
+  displays from `DisabledDisplaysStore` and clear the list. Reason: without a running
+  watchdog, unplugged external monitors would leave the user without a screen until logout.
+- If the reconnaissance (phase 1, item 6) shows that macOS itself turns the built-in on when
+  no external displays are left, the default can be changed to "off" — record the decision in
   `PLAN.md`.
-- При падении приложения экран остаётся выключенным; при следующем запуске
-  `DisabledDisplaysStore` предлагает включить его (задача 3.3). Это известное ограничение,
-  описать в README.
+- If the app crashes, the display stays off; on the next launch `DisabledDisplaysStore`
+  offers to turn it on (task 3.3). This is a known limitation, describe it in the README.
 
-### 3.7 Меню
+### 3.7 Menu
 
-- В секции встроенного экрана: переключатель «Включён». Неактивен с подсказкой, если
-  внешних нет, если крышка закрыта или если метод недоступен.
-- Отключённые дисплеи показываются в меню серыми с кнопкой «Включить».
+- In the built-in display's section: an "On" toggle. Inactive with a tooltip if there are no
+  external displays, if the lid is closed, or if the method is unavailable.
+- Disabled displays are shown in the menu grayed out with a "Turn On" button.
 
-## Тесты
+## Tests
 
-- `PowerGuardTests`: итог без включённых дисплеев, крышка закрыта, `.offMirrorDim` не
-  считается включённым, зеркало не считается активным, нет внешних.
-- `SkyLightPowerControllerTests` с `FakeDisplaySystem`: выключение главного сначала делает
-  `makeMain`; выключение дисплея в зеркале сначала снимает зеркало; резолвер без символа →
-  `isAvailable == false`.
-- `PowerWatchdogTests` с подделками: отключили внешний при выключенном встроенном → вызов
-  включения; пробуждение с намерением «выключен» → повторное выключение; настройка
-  отключена → ничего.
-- `DisabledDisplaysStoreTests`: сохранение, восстановление, очистка после перезагрузки.
+- `PowerGuardTests`: final state with no displays on, lid closed, `.offMirrorDim` does not
+  count as on, a mirror does not count as active, no external displays.
+- `SkyLightPowerControllerTests` with `FakeDisplaySystem`: turning off the main display first
+  does `makeMain`; turning off a display in a mirror first removes the mirror; a resolver
+  without the symbol → `isAvailable == false`.
+- `PowerWatchdogTests` with fakes: external unplugged while the built-in is off → a turn-on
+  call; wake with an "off" intent → turning off again; setting disabled → nothing.
+- `DisabledDisplaysStoreTests`: saving, restoring, clearing after a reboot.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Встроенный выключается из меню, окна переезжают на внешние,
-      в Системных настройках → Дисплеи встроенного нет; включается обратно с прежним режимом.
-- [ ] **[пользователь]** Выключен встроенный → выдернули оба внешних кабеля → встроенный
-      загорается сам за ≤ 2 с.
-- [ ] **[пользователь]** Сон и пробуждение не возвращают встроенный (при включённой настройке).
-- [ ] **[пользователь]** Запуск с зажатой Option включает всё обратно.
-- [ ] **[пользователь]** «Выйти» из меню при выключенном встроенном включает его обратно
-      (при `reenableOnQuit`).
-- [ ] Если `CGSConfigureDisplayEnabled` недоступен (тест с `SymbolResolver`, который
-      возвращает `nil`), используется запасной метод, приложение не падает.
+- [ ] **[user]** The built-in turns off from the menu, windows move to the external displays,
+      the built-in is gone from System Settings → Displays; it turns back on with the previous mode.
+- [ ] **[user]** Built-in off → both external cables unplugged → the built-in
+      lights up by itself in ≤ 2 s.
+- [ ] **[user]** Sleep and wake do not bring the built-in back (with the setting enabled).
+- [ ] **[user]** Launching with Option held turns everything back on.
+- [ ] **[user]** "Quit" from the menu with the built-in off turns it back on
+      (with `reenableOnQuit`).
+- [ ] If `CGSConfigureDisplayEnabled` is unavailable (a test with a `SymbolResolver` that
+      returns `nil`), the fallback method is used, the app does not crash.
 
-## Подводные камни
+## Pitfalls
 
-- После выключения ID встроенного может не вернуться в `CGGetOnlineDisplayList`, пока не
-  включим: ID берём из `DisabledDisplaysStore`.
-- Текущая привычка пользователя — аппаратное зеркалирование встроенного на LG. Первое
-  выключение через SkyLight должно корректно разобрать это зеркало (порядок проверен на
-  этапе 1).
-- Пакет событий перенастройки после выключения может на мгновение показать «ноль
-  дисплеев». Сторож не должен включать встроенный обратно из-за промежуточного снимка:
-  проверять состояние после слияния событий (300 мс), но до задержки автопрофилей.
+- After turning off, the built-in's ID may not come back in `CGGetOnlineDisplayList` until we
+  turn it on: the ID comes from `DisabledDisplaysStore`.
+- The user's current habit — hardware mirroring of the built-in onto the LG. The first
+  turn-off via SkyLight must correctly dismantle this mirror (the order was verified in
+  phase 1).
+- The burst of reconfiguration events after turning off may briefly show "zero displays".
+  The watchdog must not turn the built-in back on because of an intermediate snapshot:
+  check the state after event coalescing (300 ms), but before the auto-profile delay.

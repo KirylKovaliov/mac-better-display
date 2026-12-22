@@ -1,31 +1,31 @@
-# Этап 0. Каркас
+# Phase 0. Scaffold
 
-**Цель:** репозиторий с Xcode-проектом (XcodeGen), локальным пакетом `DisplayCore` и пустым
-приложением в строке меню. Сборка, запуск и тесты — одной командой каждая.
+**Goal:** a repository with an Xcode project (XcodeGen), a local `DisplayCore` package and an
+empty menu bar app. Build, run and tests — one command each.
 
-**Предусловия:** Xcode 27.3 в `/Applications/Xcode.app`; XcodeGen установлен
-(`brew install xcodegen`: спросить пользователя, если не установлен).
+**Prerequisites:** Xcode 27.3 in `/Applications/Xcode.app`; XcodeGen installed
+(`brew install xcodegen`: ask the user if it is not installed).
 
-## Исходное состояние репозитория
+## Initial repository state
 
-В корне лежит стартовый каркас из первой сессии: `Package.swift` (исполняемый таргет
-SwiftPM), `Sources/MacBetterDisplay/{MacBetterDisplayApp,DisplayModels,DisplayStore}.swift`.
-Он не собирается (нет `DisplayListView`). Пустые папки `Resources/` и `scripts/`.
-Код `DisplayStore` (перечень дисплеев, режимы с `kCGDisplayShowDuplicateLowResolutionModes`,
-обратный вызов перенастройки) — основа для этапа 1. На этом этапе корневой `Package.swift`
-и `Sources/` удаляются, полезный код переносится в `Packages/DisplayCore` как заготовка
-(этап 1 доводит его до спецификации).
+The repo root contains the starter scaffold from the first session: `Package.swift` (an
+executable SwiftPM target), `Sources/MacBetterDisplay/{MacBetterDisplayApp,DisplayModels,DisplayStore}.swift`.
+It does not build (there is no `DisplayListView`). Empty `Resources/` and `scripts/` folders.
+The `DisplayStore` code (display list, modes with `kCGDisplayShowDuplicateLowResolutionModes`,
+reconfiguration callback) is the basis for phase 1. In this phase the root `Package.swift`
+and `Sources/` are deleted, and the useful code is moved into `Packages/DisplayCore` as a
+starting point (phase 1 brings it up to spec).
 
-## Задачи
+## Tasks
 
-### 0.1 Скрипты окружения
+### 0.1 Environment scripts
 
-`scripts/env.sh` (подключается остальными через `source`):
+`scripts/env.sh` (included by the other scripts via `source`):
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-# xcode-select может указывать на Command Line Tools; без sudo выбираем Xcode через DEVELOPER_DIR.
+# xcode-select may point at the Command Line Tools; without sudo we pick Xcode via DEVELOPER_DIR.
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode.app ]]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
@@ -33,19 +33,19 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export REPO_ROOT
 ```
 
-- `scripts/generate.sh`: проверяет `xcodegen` (если нет — печатает `brew install xcodegen`
-  и завершается с ошибкой), запускает `xcodegen generate --spec project.yml`.
-- `scripts/build.sh [Debug|Release]`: `generate.sh`, затем
+- `scripts/generate.sh`: checks for `xcodegen` (if missing — prints `brew install xcodegen`
+  and exits with an error), runs `xcodegen generate --spec project.yml`.
+- `scripts/build.sh [Debug|Release]`: `generate.sh`, then
   `xcodebuild -project MacBetterDisplay.xcodeproj -scheme MacBetterDisplay -configuration "$CONFIG" -derivedDataPath build/DerivedData build`,
-  в конце печатает путь к `.app`.
-- `scripts/run.sh`: собирает Debug, завершает запущенный экземпляр по bundle ID
-  (`osascript -e 'quit app id "…"'`, без `killall` по имени), открывает `.app` через `open`.
-- `scripts/test.sh`: `swift test --package-path Packages/DisplayCore`, затем
-  `xcodebuild test`, если у приложения появятся тесты.
+  prints the path to the `.app` at the end.
+- `scripts/run.sh`: builds Debug, quits the running instance by bundle ID
+  (`osascript -e 'quit app id "…"'`, no `killall` by name), opens the `.app` via `open`.
+- `scripts/test.sh`: `swift test --package-path Packages/DisplayCore`, then
+  `xcodebuild test` once the app gets tests.
 
-Все скрипты исполняемые (`chmod +x`), проходят `bash -n`.
+All scripts are executable (`chmod +x`) and pass `bash -n`.
 
-### 0.2 Конфигурация сборки
+### 0.2 Build configuration
 
 `Config/Base.xcconfig`:
 
@@ -62,11 +62,11 @@ ENABLE_HARDENED_RUNTIME = NO
 #include? "Local.xcconfig"
 ```
 
-`Config/Local.xcconfig.example` (коммитится) и `Config/Local.xcconfig` (в `.gitignore`):
+`Config/Local.xcconfig.example` (committed) and `Config/Local.xcconfig` (in `.gitignore`):
 
 ```
-// Скопируйте в Local.xcconfig и впишите свой Team ID (Xcode → Settings → Accounts).
-// Без него сборка подписывается ad-hoc, и разрешение Accessibility сбрасывается после каждой сборки.
+// Copy into Local.xcconfig and enter your Team ID (Xcode → Settings → Accounts).
+// Without it the build is signed ad-hoc, and the Accessibility permission resets after every build.
 DEVELOPMENT_TEAM = XXXXXXXXXX
 CODE_SIGN_IDENTITY = Apple Development
 BUNDLE_ID_PREFIX = io.github.yourname
@@ -88,14 +88,14 @@ configFiles:
 packages:
   DisplayCore:
     path: Packages/DisplayCore
-  # KeyboardShortcuts добавляется только на этапе 6: объявленный пакет xcodebuild скачивает,
-  # даже если таргет его не использует.
+  # KeyboardShortcuts is added only in phase 6: xcodebuild downloads a declared package
+  # even if no target uses it.
 targets:
   MacBetterDisplay:
     type: application
     platform: macOS
-    # Настройки уровня таргета (пресеты XcodeGen) перекрывают уровень проекта,
-    # поэтому xcconfig подключаем и здесь.
+    # Target-level settings (XcodeGen presets) override the project level,
+    # so the xcconfig is attached here too.
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig
@@ -113,7 +113,7 @@ targets:
         NSHumanReadableCopyright: "MIT License"
     entitlements:
       path: App/MacBetterDisplay.entitlements
-      properties: {}        # без песочницы
+      properties: {}        # no sandbox
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).MacBetterDisplay
@@ -127,13 +127,13 @@ schemes:
       config: Debug
 ```
 
-`App/Info.plist` генерируется XcodeGen и коммитится. Строки интерфейса — в
-`App/Resources/Localizable.xcstrings` (String Catalog; английский — язык разработки,
-русский — перевод). В `Info.plist` добавить `CFBundleLocalizations: [en, ru]`. В DisplayCore
-строк для пользователя нет (правило в `core-api.md`), поэтому `defaultLocalization` в его
-`Package.swift` не нужен.
+`App/Info.plist` is generated by XcodeGen and committed. UI strings live in
+`App/Resources/Localizable.xcstrings` (String Catalog; English is the development language,
+Russian the translation). Add `CFBundleLocalizations: [en, ru]` to `Info.plist`. DisplayCore
+has no user-facing strings (rule in `core-api.md`), so `defaultLocalization` in its
+`Package.swift` is not needed.
 
-### 0.4 Пакет `DisplayCore`
+### 0.4 The `DisplayCore` package
 
 `Packages/DisplayCore/Package.swift`:
 
@@ -159,65 +159,64 @@ let package = Package(
 
 - `Sources/DisplayCore/Support/Log.swift`:
   `enum Log { static let inventory = Logger(subsystem: "MacBetterDisplay", category: "inventory") … }`
-  с категориями `inventory`, `modes`, `power`, `ddc`, `brightness`, `profiles`, `triggers`,
+  with categories `inventory`, `modes`, `power`, `ddc`, `brightness`, `profiles`, `triggers`,
   `hotkeys`, `privateAPI`.
 - `Sources/DisplayCore/Support/PrivateSymbols.swift`: `PrivateLibrary`, `SymbolResolver`,
-  `DlsymResolver` из `private-apis.md`.
-- `Sources/DisplayCore/Support/AppSettings.swift`: обёртка над `UserDefaults` с ключами из
-  `data-model.md` (пока только каркас и `AppSettings.Key`).
-- `Sources/mbd-probe/main.swift`: пока печатает версию и `help`.
-- `Tests/DisplayCoreTests/SmokeTests.swift` на Swift Testing (`import Testing`, `@Test`),
-  папка `Fixtures/` с `.gitkeep`.
+  `DlsymResolver` from `private-apis.md`.
+- `Sources/DisplayCore/Support/AppSettings.swift`: a wrapper over `UserDefaults` with keys from
+  `data-model.md` (for now only the skeleton and `AppSettings.Key`).
+- `Sources/mbd-probe/main.swift`: for now prints the version and `help`.
+- `Tests/DisplayCoreTests/SmokeTests.swift` using Swift Testing (`import Testing`, `@Test`),
+  a `Fixtures/` folder with `.gitkeep`.
 
-### 0.5 Приложение
+### 0.5 The app
 
-- `App/Sources/MacBetterDisplayApp.swift`: `@main struct MacBetterDisplayApp: App` с
+- `App/Sources/MacBetterDisplayApp.swift`: `@main struct MacBetterDisplayApp: App` with
   `MenuBarExtra("MacBetterDisplay", systemImage: "display.2") { MenuContent() }`,
-  `.menuBarExtraStyle(.window)`, и `Settings { SettingsView() }` (заглушка).
+  `.menuBarExtraStyle(.window)`, and `Settings { SettingsView() }` (a stub).
 - `App/Sources/AppDelegate.swift`: `final class AppDelegate: NSObject, NSApplicationDelegate`,
-  подключён через `@NSApplicationDelegateAdaptor(AppDelegate.self)` в `App`. Нужен для
-  `applicationDidFinishLaunching` (запуск с Option — этап 3), `applicationWillTerminate`
-  (восстановление гаммы — этап 4, включение отключённых дисплеев — этап 3) и
+  wired in via `@NSApplicationDelegateAdaptor(AppDelegate.self)` in `App`. Needed for
+  `applicationDidFinishLaunching` (launch with Option — phase 3), `applicationWillTerminate`
+  (gamma restoration — phase 4, re-enabling disabled displays — phase 3) and
   `applicationShouldTerminateAfterLastWindowClosed` → `false`.
-- `App/Sources/AppModel.swift`: `@MainActor @Observable final class AppModel` — пока пустой.
-  Создаётся один раз в `AppDelegate` (чтобы делегат и сцены видели один и тот же объект),
-  передаётся во вьюхи через `.environment`.
-- `MenuContent`: заголовок, разделитель, «Настройки…» (`SettingsLink`), «Выйти»
-  (`NSApplication.shared.terminate(nil)`, сочетание ⌘Q).
-- Для окна настроек у приложения без Dock: при открытии вызывать
-  `NSApp.activate()`; если окно всё равно оказывается позади — временно
-  `NSApp.setActivationPolicy(.regular)` пока окно открыто, и `.accessory` после закрытия
-  (детали на этапе 7).
-- `App/Resources/Assets.xcassets` с пустым `AppIcon`.
+- `App/Sources/AppModel.swift`: `@MainActor @Observable final class AppModel` — empty for now.
+  Created once in `AppDelegate` (so the delegate and the scenes see the same object),
+  passed to the views via `.environment`.
+- `MenuContent`: a header, a separator, "Settings…" (`SettingsLink`), "Quit"
+  (`NSApplication.shared.terminate(nil)`, the ⌘Q shortcut).
+- For the settings window of an app without a Dock icon: call `NSApp.activate()` when opening;
+  if the window still ends up behind — temporarily `NSApp.setActivationPolicy(.regular)` while
+  the window is open, and `.accessory` after it closes (details in phase 7).
+- `App/Resources/Assets.xcassets` with an empty `AppIcon`.
 
-### 0.6 Репозиторий
+### 0.6 Repository
 
-- `.gitignore`: `build/`, `*.xcodeproj/` (генерируется), `.build/`, `.swiftpm/`,
+- `.gitignore`: `build/`, `*.xcodeproj/` (generated), `.build/`, `.swiftpm/`,
   `DerivedData/`, `Config/Local.xcconfig`, `.DS_Store`, `xcuserdata/`.
-- `LICENSE`: MIT. Имя правообладателя спросить у пользователя перед коммитом.
-- `THIRD_PARTY_NOTICES.md`: заголовок и пустой список (заполняется при заимствовании кода).
-- `README.md`: что это, требования (macOS 15, Apple Silicon, Xcode, XcodeGen), как собрать
-  (`scripts/build.sh`), ссылка на `docs/PLAN.md`.
-- Удалить корневые `Package.swift`, `Sources/`, `Resources/` после переноса кода.
+- `LICENSE`: MIT. Ask the user for the copyright holder's name before committing.
+- `THIRD_PARTY_NOTICES.md`: a heading and an empty list (filled in when code is borrowed).
+- `README.md`: what this is, requirements (macOS 15, Apple Silicon, Xcode, XcodeGen), how to
+  build (`scripts/build.sh`), a link to `docs/PLAN.md`.
+- Delete the root `Package.swift`, `Sources/`, `Resources/` after moving the code.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [x] `scripts/generate.sh` создаёт `MacBetterDisplay.xcodeproj`; повторный запуск ничего
-      не меняет в отслеживаемых файлах.
-- [x] `scripts/build.sh` и `scripts/build.sh Release` завершаются успешно, без
-      предупреждений строгого параллелизма.
-- [x] `scripts/test.sh` зелёный.
-- [x] `swift run --package-path Packages/DisplayCore mbd-probe help` печатает справку.
-- [x] **[пользователь]** После `scripts/run.sh` в строке меню есть иконка, в Dock — нет;
-      меню открывается; «Настройки…» открывает окно поверх остальных; «Выйти» закрывает.
-- [x] `git status` после сборки чистый (всё сгенерированное в `.gitignore`).
+- [x] `scripts/generate.sh` creates `MacBetterDisplay.xcodeproj`; a repeated run changes
+      nothing in tracked files.
+- [x] `scripts/build.sh` and `scripts/build.sh Release` succeed, with no strict
+      concurrency warnings.
+- [x] `scripts/test.sh` is green.
+- [x] `swift run --package-path Packages/DisplayCore mbd-probe help` prints help.
+- [x] **[user]** After `scripts/run.sh` there is an icon in the menu bar, none in the Dock;
+      the menu opens; "Settings…" opens a window above the others; "Quit" closes it.
+- [x] `git status` is clean after a build (everything generated is in `.gitignore`).
 
-## Подводные камни
+## Pitfalls
 
-- `xcodebuild` с Command Line Tools не работает: всегда через `scripts/env.sh`.
-- При первом запуске `xcodebuild` может потребовать `xcodebuild -runFirstLaunch` или
-  принятия лицензии (`sudo xcodebuild -license`): это делает пользователь.
-- `#include? "Local.xcconfig"` — опциональное включение; без файла сборка должна идти
-  с ad-hoc подписью.
-- В Swift 6 точка входа `@main` у `App` уже на `MainActor`; не создавать сервисы в
-  `static` контекстах без изоляции.
+- `xcodebuild` does not work with the Command Line Tools: always go through `scripts/env.sh`.
+- On first run `xcodebuild` may require `xcodebuild -runFirstLaunch` or accepting the license
+  (`sudo xcodebuild -license`): the user does this.
+- `#include? "Local.xcconfig"` is an optional include; without the file the build must proceed
+  with an ad-hoc signature.
+- In Swift 6 the `@main` entry point of `App` is already on `MainActor`; do not create services
+  in `static` contexts without isolation.

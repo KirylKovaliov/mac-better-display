@@ -1,87 +1,92 @@
-# Модель данных
+# Data model
 
-Типы живут в `Packages/DisplayCore/Sources/DisplayCore/`. Все — `struct` или `enum`,
-`Sendable`, `Codable`, `Hashable`, если не сказано иное.
+The types live in `Packages/DisplayCore/Sources/DisplayCore/`. All of them are `struct`s
+or `enum`s, `Sendable`, `Codable`, `Hashable`, unless stated otherwise.
 
-## Идентичность дисплея
+## Display identity
 
-`CGDirectDisplayID` не годится для хранения: он меняется после переподключения и между
-загрузками. Для профилей и настроек используем `DisplayIdentity`.
+`CGDirectDisplayID` is not suitable for storage: it changes after a re-plug and between
+boots. For profiles and settings we use `DisplayIdentity`.
 
 ```swift
 public struct DisplayIdentity: Codable, Hashable, Sendable {
     public var vendorID: UInt32            // CGDisplayVendorNumber
     public var productID: UInt32           // CGDisplayModelNumber
-    public var serialNumber: UInt32?       // CGDisplaySerialNumber, nil если 0
+    public var serialNumber: UInt32?       // CGDisplaySerialNumber, nil if 0
     public var alphanumericSerial: String? // IORegistry ProductAttributes.AlphanumericSerialNumber
     public var uuid: String?               // CGDisplayCreateUUIDFromDisplayID (ColorSync)
     public var isBuiltin: Bool
     public var productName: String         // NSScreen.localizedName / ProductAttributes.ProductName
     public var manufactureYear: Int?
     public var manufactureWeek: Int?
-    public var portHint: String?           // путь фреймбуфера (dispext0…), только как последний критерий
+    public var portHint: String?           // framebuffer path (dispext0…), only as a last-resort criterion
 }
 ```
 
-**Равенство и ключ.** Синтезированные `Equatable`/`Hashable` не годятся: `productName`
-зависит от источника (NSScreen или IORegistry) и языка, `portHint` меняется при смене порта,
-`uuid` и дата выпуска — подсказки. `==` и `hash(into:)` реализуются вручную по стабильным
-полям: `isBuiltin`, `vendorID`, `productID`, `serialNumber`, `alphanumericSerial`.
+**Equality and key.** The synthesized `Equatable`/`Hashable` do not work: `productName`
+depends on the source (NSScreen or IORegistry) and the language, `portHint` changes when
+the port changes, `uuid` and the manufacture date are hints. `==` and `hash(into:)` are
+implemented manually over the stable fields: `isBuiltin`, `vendorID`, `productID`,
+`serialNumber`, `alphanumericSerial`.
 
-Строковый ключ для словарей в `UserDefaults` (алиасы, переопределения, хоткеи входов):
+String key for dictionaries in `UserDefaults` (aliases, overrides, input hotkeys):
 
 ```swift
 extension DisplayIdentity {
-    /// "builtin" для встроенного, иначе "<vendor>:<product>:<serial|alnum|->".
+    /// "builtin" for the built-in display, otherwise "<vendor>:<product>:<serial|alnum|->".
     public var key: String
 }
 ```
 
-Везде, где в плане написано `identityKey`, имеется в виду `DisplayIdentity.key`. Для двух
-одинаковых мониторов без серийных номеров ключи совпадут — это известное ограничение:
-такие мониторы различает только `DisplayMatcher` (по порту), а настройки по ключу у них общие.
+Wherever the plan says `identityKey`, it means `DisplayIdentity.key`. For two identical
+monitors without serial numbers the keys will collide — this is a known limitation: only
+`DisplayMatcher` tells such monitors apart (by port), and their key-based settings are
+shared.
 
-### Сопоставление (`DisplayMatcher`)
+### Matching (`DisplayMatcher`)
 
-Сравнение сохранённой `DisplayIdentity` с текущими дисплеями даёт счёт:
+Comparing a stored `DisplayIdentity` against the current displays yields a score:
 
-| Критерий | Счёт |
+| Criterion | Score |
 |---|---|
-| Оба встроенные | совпадение сразу, другие критерии не нужны |
-| `uuid` совпал | 100 |
-| `vendorID` и `productID` совпали | обязательное условие для всех строк ниже, иначе 0 |
-| `serialNumber` совпал (оба не nil) | +50 |
-| `alphanumericSerial` совпал | +50 |
-| `serialNumber` или `alphanumericSerial` есть у обоих и **различаются** | 0 (точно другой монитор) |
-| год и неделя выпуска совпали | +5 |
-| `portHint` совпал | +3 |
+| Both built-in | immediate match, no other criteria needed |
+| `uuid` matched | 100 |
+| `vendorID` and `productID` matched | mandatory condition for all rows below, otherwise 0 |
+| `serialNumber` matched (both non-nil) | +50 |
+| `alphanumericSerial` matched | +50 |
+| `serialNumber` or `alphanumericSerial` present on both and **different** | 0 (definitely a different monitor) |
+| Year and week of manufacture matched | +5 |
+| `portHint` matched | +3 |
 
-Порог совпадения: 1 и выше при соблюдении обязательного условия. Назначение
-профиль → дисплеи делается как задача о назначениях: перебираем перестановки (дисплеев
-мало, ≤ 6) и выбираем назначение с максимальной суммой; при равенстве лучших вариантов
-профиль считается неоднозначным и автоматически не применяется (вручную — с предупреждением).
+Match threshold: 1 or higher provided the mandatory condition holds. The
+profile → displays assignment is solved as an assignment problem: we iterate over
+permutations (there are few displays, ≤ 6) and pick the assignment with the maximum sum;
+if several best assignments tie, the profile is considered ambiguous and is not applied
+automatically (manually — with a warning).
 
-Тесты: два одинаковых монитора с разными серийниками, с одинаковыми без серийников (решает
-порт), монитор поменял порт, встроенный, сравнение LG 30470 и 30471.
+Tests: two identical monitors with different serials, identical ones without serials
+(port decides), a monitor that changed port, the built-in display, comparing
+LG 30470 and 30471.
 
-### Подпись набора дисплеев
+### Display set signature
 
-`DisplaySetSignature` — отсортированный список `DisplayIdentity.key` **подключённых**
-дисплеев. Правила состава:
+`DisplaySetSignature` is a sorted list of `DisplayIdentity.key` of the **connected**
+displays. Membership rules:
 
-- встроенный входит всегда, независимо от крышки (состояние крышки — отдельное поле снимка
-  и отдельные события);
-- дисплеи, отключённые нами (`PowerState != .on`), входят: физически они подключены;
-- зеркалируемые дисплеи входят.
+- the built-in display is always included, regardless of the lid (lid state is a separate
+  snapshot field and separate events);
+- displays disabled by us (`PowerState != .on`) are included: physically they are
+  connected;
+- mirrored displays are included.
 
-Поэтому ручное выключение встроенного экрана или смена зеркалирования **не меняют**
-подпись и не запускают автоприменение. Подпись меняется только от физического подключения
-и отключения мониторов.
+Therefore manually turning off the built-in display or changing mirroring **does not
+change** the signature and does not trigger auto-applying. The signature changes only
+from physically connecting and disconnecting monitors.
 
-Используется в логах, для быстрого поиска профиля и в условиях правил. Окончательное
-решение «подходит ли профиль» принимает `DisplayMatcher`, а не сравнение строк.
+Used in logs, for fast profile lookup, and in rule conditions. The final decision on
+"does this profile fit" is made by `DisplayMatcher`, not by string comparison.
 
-## Снимок состояния
+## State snapshot
 
 ```swift
 public struct SystemSnapshot: Sendable, Equatable {
@@ -99,7 +104,7 @@ public struct DisplayState: Sendable, Equatable, Identifiable {
     public var powerState: PowerState          // .on, .offSkyLight, .offMirrorDim (core-api.md)
     public var isMain: Bool
     public var mirrorOf: CGDirectDisplayID?    // CGDisplayMirrorsDisplay
-    public var bounds: CGRect                  // CGDisplayBounds, глобальные координаты в точках (не сохраняется)
+    public var bounds: CGRect                  // CGDisplayBounds, global coordinates in points (not persisted)
     public var rotation: Double
     public var currentMode: DisplayMode?
     public var availableModes: [DisplayMode]
@@ -107,8 +112,8 @@ public struct DisplayState: Sendable, Equatable, Identifiable {
 }
 
 public struct DisplayMode: Codable, Hashable, Sendable {
-    public var ioModeID: Int32                 // CGDisplayModeGetIODisplayModeID, только внутри сессии
-    public var width: Int                      // точки
+    public var ioModeID: Int32                 // CGDisplayModeGetIODisplayModeID, valid within a session only
+    public var width: Int                      // points
     public var height: Int
     public var pixelWidth: Int
     public var pixelHeight: Int
@@ -120,18 +125,18 @@ public struct DisplayMode: Codable, Hashable, Sendable {
 }
 ```
 
-Для хранения в профиле используется `ModeSpec` без `ioModeID` (он может отличаться между
-подключениями): `width`, `height`, `pixelWidth`, `pixelHeight`, `refreshRate`. Поиск режима по
-`ModeSpec`: точное совпадение размеров, частота с допуском ±0,5 Гц, при нескольких —
-ближайшая частота.
+For storage in a profile, `ModeSpec` without `ioModeID` is used (it can differ between
+connections): `width`, `height`, `pixelWidth`, `pixelHeight`, `refreshRate`. Mode lookup
+by `ModeSpec`: exact size match, refresh rate within a ±0.5 Hz tolerance, if several
+match — the closest refresh rate.
 
-## Профиль
+## Profile
 
 ```swift
 public struct Profile: Codable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
-    public var autoApply: Bool                 // применять автоматически, когда набор дисплеев подходит
+    public var autoApply: Bool                 // apply automatically when the display set matches
     public var displays: [DisplayConfig]
     public var createdAt: Date
     public var updatedAt: Date
@@ -139,49 +144,48 @@ public struct Profile: Codable, Identifiable, Sendable {
 
 public struct DisplayConfig: Codable, Sendable {
     public var identity: DisplayIdentity
-    public var enabled: Bool?                  // false — отключить; nil — не менять
-    public var isMain: Bool?                   // true — сделать главным; nil/false — не менять
-    public var origin: Point?                  // относительно главного (главный = 0,0), точки
+    public var enabled: Bool?                  // false — disable; nil — leave unchanged
+    public var isMain: Bool?                   // true — make main; nil/false — leave unchanged
+    public var origin: Point?                  // relative to the main display (main = 0,0), points
     public var mode: ModeSpec?
-    public var mirrorOf: MirrorSetting?        // nil — не менять
-    public var brightness: Double?             // 0…1, nil — не менять
+    public var mirrorOf: MirrorSetting?        // nil — leave unchanged
+    public var brightness: Double?             // 0…1, nil — leave unchanged
     public var contrast: Double?
     public var volume: Double?
 }
 
 public enum MirrorSetting: Codable, Sendable {
-    case none                                  // снять зеркалирование
-    case of(DisplayIdentity)                   // зеркалировать указанный
+    case none                                  // remove the mirroring
+    case of(DisplayIdentity)                   // mirror the specified display
 }
 ```
 
-### Семантика частичных профилей
+### Partial profile semantics
 
-- Любое поле со значением `nil` означает «не менять». Так выражаются частичные профили,
-  например «только яркость на ночь».
-- Дисплеи, которых нет в профиле, профиль не трогает.
-- Дисплей из профиля, который сейчас не подключён, пропускается (с записью в
-  `ApplyReport`).
-- `origin` учитывается, только если у профиля есть главный дисплей (`isMain == true`)
-  и он подключён; иначе координаты пропускаются.
-- Профиль, сохранённый через «Сохранить текущее как профиль», полный: все поля заполнены
-  для всех подключённых дисплеев.
-- **Автоприменение** (`autoApply`) требует `MatchResult.exact`: все дисплеи профиля найдены
-  и лишних подключённых внешних нет. **Ручное применение и правила** допускают
-  `.partial`: применяется к найденным дисплеям.
-- Валидация при сохранении: не больше одного `isMain == true`; дисплей не может быть
-  одновременно `enabled == false` и `mirrorOf == .of(…)`. Требование «хотя бы один
-  включённый» проверяется не при сохранении, а `PowerGuard` на итоговом состоянии во время
-  применения.
+- Any field with the value `nil` means "leave unchanged". This is how partial profiles
+  are expressed, e.g. "brightness only, for the night".
+- Displays that are not in the profile are left alone by the profile.
+- A display from the profile that is not currently connected is skipped (with an entry in
+  the `ApplyReport`).
+- `origin` is taken into account only if the profile has a main display (`isMain == true`)
+  and it is connected; otherwise the coordinates are skipped.
+- A profile saved via "Save Current as Profile" is complete: all fields filled in for all
+  connected displays.
+- **Auto-applying** (`autoApply`) requires `MatchResult.exact`: all of the profile's
+  displays are found and there are no extra connected external displays. **Manual
+  applying and rules** accept `.partial`: it is applied to the displays that were found.
+- Validation on save: at most one `isMain == true`; a display cannot be simultaneously
+  `enabled == false` and `mirrorOf == .of(…)`. The "at least one enabled" requirement is
+  checked not on save, but by `PowerGuard` on the final state during applying.
 
-## Правила (триггеры)
+## Rules (triggers)
 
 ```swift
 public struct TriggerRule: Codable, Identifiable, Sendable {
     public var id: UUID
     public var isEnabled: Bool
     public var event: TriggerEvent
-    public var condition: TriggerCondition?    // опционально: только при таком наборе дисплеев
+    public var condition: TriggerCondition?    // optional: only for this display set
     public var profileID: UUID
 }
 
@@ -190,13 +194,13 @@ public enum TriggerEvent: String, Codable, Sendable {
 }
 
 public enum TriggerCondition: Codable, Sendable {
-    case displaysPresent([DisplayIdentity])    // все перечисленные подключены
-    case displaysAbsent([DisplayIdentity])     // ни одного из перечисленных нет
+    case displaysPresent([DisplayIdentity])    // all listed displays are connected
+    case displaysAbsent([DisplayIdentity])     // none of the listed ones is connected
 }
 ```
 
-`TriggerCondition` и `MirrorSetting` кодируются вручную в явную форму, а не синтезированным
-`Codable` для перечислений с ассоциированными значениями:
+`TriggerCondition` and `MirrorSetting` are encoded manually into an explicit form, rather
+than with the synthesized `Codable` for enums with associated values:
 
 ```json
 { "kind": "displaysPresent", "displays": [ { "vendorID": 7789, "productID": 30470, … } ] }
@@ -204,14 +208,14 @@ public enum TriggerCondition: Codable, Sendable {
 { "kind": "of", "display": { "vendorID": 7789, "productID": 30471, … } }
 ```
 
-Автоприменение профилей с `autoApply = true` — это встроенное правило
-`displaySetChanged → лучший подходящий профиль`, его не нужно создавать вручную.
-Явные правила приоритетнее.
+Auto-applying profiles with `autoApply = true` is a built-in rule
+`displaySetChanged → best matching profile`, it does not need to be created manually.
+Explicit rules take priority.
 
-## Хранение
+## Storage
 
-- Файл: `~/Library/Application Support/MacBetterDisplay/profiles.json`.
-- Корневой объект:
+- File: `~/Library/Application Support/MacBetterDisplay/profiles.json`.
+- Root object:
 
 ```json
 {
@@ -219,7 +223,7 @@ public enum TriggerCondition: Codable, Sendable {
   "profiles": [
     {
       "id": "6E0F7A52-1F43-4F7B-9C1D-2A0E5B1C9D11",
-      "name": "Стол: два LG, встроенный выключен",
+      "name": "Desk: two LGs, built-in off",
       "autoApply": true,
       "createdAt": "2026-12-20T18:00:00Z",
       "updatedAt": "2026-12-20T18:00:00Z",
@@ -257,50 +261,50 @@ public enum TriggerCondition: Codable, Sendable {
 }
 ```
 
-- Кодировщик: `JSONEncoder` с `dateEncodingStrategy = .iso8601`,
-  `outputFormatting = [.prettyPrinted, .sortedKeys]`; декодер с `.iso8601`. Поля `nil`
-  не записываются (синтезированный `encodeIfPresent`).
-- Запись атомарная (`Data.write(to:options: .atomic)`), с резервной копией
-  `profiles.json.bak` перед перезаписью.
-- `schemaVersion` начинается с 1. Функция миграции `migrate(from:json:)` с пустым
-  набором миграций; механизм проверяется тестом на синтетической «версии 0» в фикстурах
-  (тот же формат без `schemaVersion`). При неизвестной будущей версии — не перезаписывать
-  файл, работать только на чтение и показать предупреждение.
-- Серийные номера в файле — это нормально: файл локальный и не коммитится. В примерах и
-  фикстурах тестов использовать вымышленные номера.
+- Encoder: `JSONEncoder` with `dateEncodingStrategy = .iso8601`,
+  `outputFormatting = [.prettyPrinted, .sortedKeys]`; decoder with `.iso8601`. `nil`
+  fields are not written (synthesized `encodeIfPresent`).
+- Writing is atomic (`Data.write(to:options: .atomic)`), with a backup copy
+  `profiles.json.bak` before overwriting.
+- `schemaVersion` starts at 1. Migration function `migrate(from:json:)` with an empty set
+  of migrations; the mechanism is covered by a test on a synthetic "version 0" fixture
+  (the same format without `schemaVersion`). On an unknown future version — do not
+  overwrite the file, work read-only and show a warning.
+- Serial numbers in the file are fine: the file is local and not committed. In examples
+  and test fixtures, use fictional numbers.
 
-## Прочие настройки
+## Other settings
 
-`UserDefaults` через обёртку `AppSettings` в DisplayCore (не `Settings`: это имя занято
-сценой SwiftUI) и `@AppStorage` в UI с теми же ключами. Ключи — константы в
-`AppSettings.Key`, чтобы не расходились.
+`UserDefaults` via the `AppSettings` wrapper in DisplayCore (not `Settings`: that name is
+taken by the SwiftUI scene) and `@AppStorage` in the UI with the same keys. Keys are
+constants in `AppSettings.Key` so they do not drift apart.
 
-| Ключ | Тип | По умолчанию | Этап |
+| Key | Type | Default | Phase |
 |---|---|---|---|
 | `brightnessStep` | Double | 1/16 | 4, 6 |
 | `hotkeyTarget` | `allDisplays` / `displayUnderCursor` | `displayUnderCursor` | 6 |
 | `syncBrightnessWithBuiltin` | Bool | false | 4 |
-| `brightnessSyncOffsets` | `[DisplayIdentity.key: Double]` | [:] — смещение внешнего относительно встроенного | 4 |
+| `brightnessSyncOffsets` | `[DisplayIdentity.key: Double]` | [:] — offset of an external display relative to the built-in one | 4 |
 | `brightnessMethodOverride` | `[DisplayIdentity.key: BrightnessMethod]` | [:] | 4 |
-| `interceptMediaKeys` | Bool | false (требует Accessibility) | 6 |
-| `audioDeviceDisplayMap` | `[audioDeviceUID: DisplayIdentity.key]` | [:] — какой монитор у аудиоустройства | 6 |
+| `interceptMediaKeys` | Bool | false (requires Accessibility) | 6 |
+| `audioDeviceDisplayMap` | `[audioDeviceUID: DisplayIdentity.key]` | [:] — which monitor belongs to an audio device | 6 |
 | `confirmTimeoutSeconds` | Int | 15 | 2 |
-| `powerMethod` | `auto` / `skyLight` / `mirrorDim` | `auto` (по итогам этапа 1) | 3 |
+| `powerMethod` | `auto` / `skyLight` / `mirrorDim` | `auto` (per the phase 1 results) | 3 |
 | `keepBuiltinOffAfterWake` | Bool | true | 3 |
 | `reenableOnQuit` | Bool | true | 3 |
-| `disabledDisplays` | `[DisabledDisplayRecord]` | [] — для восстановления после перезапуска | 3 |
-| `autoApplyEnabled` | Bool | true — глобальная пауза автоприменения и правил | 5 |
+| `disabledDisplays` | `[DisabledDisplayRecord]` | [] — for restoring after a restart | 3 |
+| `autoApplyEnabled` | Bool | true — global pause for auto-applying and rules | 5 |
 | `autoApplyDelaySeconds` | Double | 1.5 | 5 |
-| `displayAliases` | `[DisplayIdentity.key: String]` | [:] — пользовательские имена | 7 |
+| `displayAliases` | `[DisplayIdentity.key: String]` | [:] — user-defined names | 7 |
 | `inputSources` | `[DisplayIdentity.key: InputConfig]` | [:] | 9 |
 
 ```swift
 public struct DisabledDisplayRecord: Codable, Sendable {
     public var identity: DisplayIdentity
     public var lastDisplayID: CGDirectDisplayID
-    public var method: PowerState                   // .offSkyLight или .offMirrorDim
-    public var savedBrightness: Double?             // для .offMirrorDim
-    public var savedMirrorSource: DisplayIdentity?  // зеркало, которое было до выключения (восстановить при включении)
+    public var method: PowerState                   // .offSkyLight or .offMirrorDim
+    public var savedBrightness: Double?             // for .offMirrorDim
+    public var savedMirrorSource: DisplayIdentity?  // the mirror that was set before disabling (restore when enabling)
     public var savedWasMain: Bool
     public var disabledAt: Date
 }

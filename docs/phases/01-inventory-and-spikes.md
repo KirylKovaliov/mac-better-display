@@ -1,193 +1,193 @@
-# Этап 1. Инвентарь дисплеев и разведка API
+# Phase 1. Display inventory and API reconnaissance
 
-**Цель:** надёжный снимок состояния всех дисплеев со стабильной идентичностью и обновлением
-по событиям; меню только для чтения. Параллельно — отладочная утилита `mbd-probe`, которая
-на реальном железе подтверждает DDC, SkyLight и DisplayServices. Результаты разведки
-определяют реализацию этапов 3 и 4.
+**Goal:** a reliable snapshot of the state of all displays with stable identity and event-driven
+updates; a read-only menu. In parallel — a debug utility `mbd-probe`, which confirms DDC,
+SkyLight and DisplayServices on real hardware. The reconnaissance results determine the
+implementation of phases 3 and 4.
 
-**Предусловия:** этап 0.
+**Prerequisites:** phase 0.
 
-## Задачи
+## Tasks
 
-### 1.1 Идентичность (`Inventory/DisplayIdentity.swift`, `Inventory/IORegistryReader.swift`)
+### 1.1 Identity (`Inventory/DisplayIdentity.swift`, `Inventory/IORegistryReader.swift`)
 
-- `DisplayIdentity` по `data-model.md`.
+- `DisplayIdentity` per `data-model.md`.
 - `IORegistryReader`:
-  - `framebufferInfo(for location: String) -> FramebufferInfo?` — по пути из
-    `IODisplayLocation` читает `DisplayAttributes.ProductAttributes`
-    (`AlphanumericSerialNumber`, `ProductName`, `YearOfManufacture`, `WeekOfManufacture`)
-    и `EDID UUID`;
-  - работа через `IORegistryEntryFromPath`, `IORegistryEntryCreateCFProperty`,
-    обязательный `IOObjectRelease`.
-- `CoreDisplayInfo` (через `CoreDisplay_DisplayCreateInfoDictionary`) отдаёт
-  `IODisplayLocation`, `kCGDisplayUUID`, `kDisplayTransportType`. Если символа нет —
-  идентичность строится только из CoreGraphics (`uuid` из ColorSync,
-  vendor/product/serial), `portHint` пустой.
-- Имя: DisplayCore кладёт в `productName` значение `ProductName` из IORegistry (или пустую
-  строку). Отображаемое имя собирает приложение: алиас пользователя → `NSScreen.localizedName`
-  → `productName` → локализованное «Built-in Display» / «Display vendor:product». DisplayCore
-  не формирует пользовательских строк и не зависит от AppKit.
-- `EDIDUUID.swift`: разбор строки `EDID UUID` (vendor, product, неделя, год). Тесты на
-  двух реальных значениях, которые сохраняются в фикстуры в задаче 1.6 (пункт 9).
+  - `framebufferInfo(for location: String) -> FramebufferInfo?` — reads
+    `DisplayAttributes.ProductAttributes` (`AlphanumericSerialNumber`, `ProductName`,
+    `YearOfManufacture`, `WeekOfManufacture`) and `EDID UUID` via the path from
+    `IODisplayLocation`;
+  - works through `IORegistryEntryFromPath`, `IORegistryEntryCreateCFProperty`,
+    mandatory `IOObjectRelease`.
+- `CoreDisplayInfo` (via `CoreDisplay_DisplayCreateInfoDictionary`) provides `IODisplayLocation`,
+  `kCGDisplayUUID`, `kDisplayTransportType`. If the symbol is missing — identity is built from
+  CoreGraphics only (`uuid` from ColorSync, vendor/product/serial), `portHint` is empty.
+- Name: DisplayCore puts the `ProductName` value from IORegistry into `productName` (or an empty
+  string). The app assembles the displayed name: user alias → `NSScreen.localizedName`
+  → `productName` → localized "Built-in Display" / "Display vendor:product". DisplayCore
+  does not build user-facing strings and does not depend on AppKit.
+- `EDIDUUID.swift`: parsing the `EDID UUID` string (vendor, product, week, year). Tests on
+  two real values, which are saved as fixtures in task 1.6 (item 9).
 
-### 1.2 Перечень (`Inventory/DisplayInventory.swift`)
+### 1.2 Inventory (`Inventory/DisplayInventory.swift`)
 
 ```swift
 @MainActor
 public final class DisplayInventory {
     public private(set) var snapshot: SystemSnapshot
-    public let hub: SnapshotHub            // раздача изменений с приоритетами (core-api.md)
+    public let hub: SnapshotHub            // dispatches changes with priorities (core-api.md)
     public init(system: DisplaySystem, resolver: SymbolResolver = DlsymResolver())
     public func refresh()
-    public func start()    // регистрирует CGDisplayRegisterReconfigurationCallback
+    public func start()    // registers CGDisplayRegisterReconfigurationCallback
     public func stop()
 }
 ```
 
-- Чтение системы — через протокол `DisplaySystem` (боевой `CGDisplaySystem`), чтобы
-  инвентарь тестировался с подделкой.
-- Источник ID: `CGGetOnlineDisplayList` (включает зеркалируемые). Плюс ID, отключённые нами
-  (передаёт `DisabledDisplaysStore` на этапе 3), с `powerState = .offSkyLight`;
-  на этом этапе у всех `powerState = .on`.
-- Для каждого: `CGDisplayIsActive`, `CGDisplayIsMain`, `CGDisplayIsBuiltin`,
+- Reading the system goes through the `DisplaySystem` protocol (the production `CGDisplaySystem`),
+  so the inventory can be tested with a fake.
+- Source of IDs: `CGGetOnlineDisplayList` (includes mirrored ones). Plus IDs disabled by us
+  (passed by `DisabledDisplaysStore` in phase 3), with `powerState = .offSkyLight`;
+  at this phase all have `powerState = .on`.
+- For each display: `CGDisplayIsActive`, `CGDisplayIsMain`, `CGDisplayIsBuiltin`,
   `CGDisplayMirrorsDisplay`, `CGDisplayBounds`, `CGDisplayRotation`,
-  `CGDisplayCopyDisplayMode`, список режимов (заготовка `ModeCatalog` из этапа 2:
-  пока просто список `DisplayMode`).
-- Режимы всегда запрашивать с `[kCGDisplayShowDuplicateLowResolutionModes: true]`, иначе
-  HiDPI-варианты не видны.
-- `lidClosed`: `IORegistryEntryCreateCFProperty` у `IOPMrootDomain`, ключ
+  `CGDisplayCopyDisplayMode`, the mode list (a `ModeCatalog` skeleton from phase 2:
+  for now just a list of `DisplayMode`).
+- Always request modes with `[kCGDisplayShowDuplicateLowResolutionModes: true]`, otherwise
+  HiDPI variants are not visible.
+- `lidClosed`: `IORegistryEntryCreateCFProperty` on `IOPMrootDomain`, key
   `AppleClamshellState`.
-- Обратный вызов перенастройки: игнорировать вызовы с `.beginConfigurationFlag`; остальные
-  сливать с задержкой 300 мс (события приходят пачками, по два на дисплей) и вызывать
-  `refresh()` один раз. Вызов C-функции без захвата контекста, указатель на объект через
-  `Unmanaged` (как в стартовом `DisplayStore`).
-- Логировать каждое изменение набора дисплеев (`DisplaySetSignature`) и главного экрана.
+- The reconfiguration callback: ignore calls with the `.beginConfigurationFlag`; coalesce the
+  rest with a 300 ms delay (events arrive in bursts, two per display) and call `refresh()`
+  once. The C function call captures no context, the object pointer is passed via
+  `Unmanaged` (as in the starter `DisplayStore`).
+- Log every change of the display set (`DisplaySetSignature`) and of the main screen.
 
-### 1.3 Меню только для чтения (`App/Sources/MenuBar/`)
+### 1.3 Read-only menu (`App/Sources/MenuBar/`)
 
-- Секция на каждый дисплей: имя (или алиас), значки «главный», «встроенный»,
-  «зеркалирует X», «отключён»; текущий режим «1920 × 1080 HiDPI · 60 Гц»;
-  разрешение в пикселях.
-- Раскрывающийся список всех режимов (только просмотр), текущий отмечен.
-- Внизу: «Обновить», «Скопировать диагностику» (JSON снимка в буфер обмена, без серийников),
-  «Настройки…», «Выйти».
-- `ScrollView` с `maxHeight` ≈ 600 pt: у 4K-мониторов десятки режимов.
+- A section for each display: name (or alias), "main", "built-in",
+  "mirrors X", "disabled" icons; the current mode "1920 × 1080 HiDPI · 60 Hz";
+  the resolution in pixels.
+- A disclosure list of all modes (view only), the current one checked.
+- At the bottom: "Refresh", "Copy Diagnostics" (the snapshot JSON to the clipboard, without
+  serial numbers), "Settings…", "Quit".
+- A `ScrollView` with `maxHeight` ≈ 600 pt: 4K monitors have dozens of modes.
 
-### 1.4 Базовые обёртки системных API (в DisplayCore)
+### 1.4 Basic system API wrappers (in DisplayCore)
 
-`mbd-probe` должен использовать тот же код, что и приложение, поэтому минимальные версии
-создаются здесь, а этапы 2–4 их расширяют:
+`mbd-probe` must use the same code as the app, so the minimal versions are created here,
+and phases 2–4 extend them:
 
-| Файл | Что делает на этом этапе | Кто расширяет |
+| File | What it does at this phase | Who extends it |
 |---|---|---|
-| `Inventory/CGDisplaySystem.swift`, `Arrangement/CGConfigurationTransaction.swift` | `DisplaySystem` и транзакция (`core-api.md`): чтение состояния, `setMode`, `setEnabled` через SkyLight, `commit`, `cancel` | этапы 2, 3, 5 |
-| `DDC/DDCPacket.swift` + `DDCPacketTests` | Пакеты и разбор ответа (`ddc.md`) | этап 4 (тесты на фикстурах), этап 9 (адрес `0x50`) |
-| `DDC/DDCTransport.swift`, `DDC/IOAVServiceTransport.swift` | Протокол и боевая реализация | этап 4 |
-| `DDC/DDCServiceLocator.swift` | Поиск `DCPAVServiceProxy` и сопоставление по `IODisplayLocation` | этап 4 (запасной путь по EDID UUID) |
-| `Brightness/DisplayServicesBrightness.swift` | Get/Set/CanChange для встроенного | этапы 3 (запасной путь выключения), 4 |
+| `Inventory/CGDisplaySystem.swift`, `Arrangement/CGConfigurationTransaction.swift` | `DisplaySystem` and the transaction (`core-api.md`): reading state, `setMode`, `setEnabled` via SkyLight, `commit`, `cancel` | phases 2, 3, 5 |
+| `DDC/DDCPacket.swift` + `DDCPacketTests` | Packets and reply parsing (`ddc.md`) | phase 4 (tests on fixtures), phase 9 (address `0x50`) |
+| `DDC/DDCTransport.swift`, `DDC/IOAVServiceTransport.swift` | Protocol and production implementation | phase 4 |
+| `DDC/DDCServiceLocator.swift` | Finding `DCPAVServiceProxy` and matching by `IODisplayLocation` | phase 4 (fallback by EDID UUID) |
+| `Brightness/DisplayServicesBrightness.swift` | Get/Set/CanChange for the built-in | phases 3 (fallback for turning off), 4 |
 
-`DDCChannel` с очередью и слиянием записей — на этапе 4; `mbd-probe` вызывает транспорт
-напрямую с фиксированными паузами.
+`DDCChannel` with a queue and write coalescing comes in phase 4; `mbd-probe` calls the
+transport directly with fixed pauses.
 
-### 1.5 Утилита `mbd-probe` (`Sources/mbd-probe/`)
+### 1.5 The `mbd-probe` utility (`Sources/mbd-probe/`)
 
-Разбор аргументов вручную (без зависимостей). Команды:
+Argument parsing by hand (no dependencies). Commands:
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `displays` | Таблица: ID, имя, vendor:product, встроенный, главный, зеркало, bounds, текущий режим, `IODisplayLocation`, наличие DDC-сервиса |
-| `modes <id> [--json]` | Все режимы дисплея; с `--json` — для фикстур тестов этапа 2 |
-| `ddc services` | Все `DCPAVServiceProxy`: Location, путь, сопоставленный дисплей |
-| `ddc get <id> <vcp>` | Прочитать VCP (hex или десятичное), вывести current/max и сырые байты ответа |
-| `ddc set <id> <vcp> <value>` | Записать VCP |
-| `power off <id> --revert-after <сек>` | Отключить дисплей через SkyLight (`.forSession`), подождать, включить обратно. Без `--revert-after` не запускается |
-| `power on <id>` | Включить дисплей |
-| `brightness get/set <id> [0…1]` | DisplayServices для встроенного |
-| `events` | Печатать события перенастройки, крышки, питания, сна/пробуждения до Ctrl-C |
-| `keys` | Печатать `NX_SYSDEFINED` события медиаклавиш (нужен Accessibility для терминала) |
+| `displays` | Table: ID, name, vendor:product, built-in, main, mirroring, bounds, current mode, `IODisplayLocation`, whether a DDC service exists |
+| `modes <id> [--json]` | All modes of a display; with `--json` — for phase 2 test fixtures |
+| `ddc services` | All `DCPAVServiceProxy`: Location, path, matched display |
+| `ddc get <id> <vcp>` | Read a VCP (hex or decimal), print current/max and the raw reply bytes |
+| `ddc set <id> <vcp> <value>` | Write a VCP |
+| `power off <id> --revert-after <sec>` | Turn the display off via SkyLight (`.forSession`), wait, turn it back on. Refuses to run without `--revert-after` |
+| `power on <id>` | Turn the display on |
+| `brightness get/set <id> [0…1]` | DisplayServices for the built-in |
+| `events` | Print reconfiguration, lid, power, sleep/wake events until Ctrl-C |
+| `keys` | Print `NX_SYSDEFINED` media key events (the terminal needs Accessibility) |
 
-`power off` перед запуском печатает предупреждение и что делать, если экран не вернулся:
-открыть и закрыть крышку, переподключить кабель, выйти из системы (`.forSession` сбрасывается).
-Пока экран отключён, `mbd-probe` перехватывает `SIGINT` и `SIGTERM`
-(`DispatchSource.makeSignalSource`, `signal(SIGINT, SIG_IGN)`) и включает экран перед выходом,
-так что Ctrl-C тоже возвращает экран.
+Before running, `power off` prints a warning and what to do if the screen does not come back:
+open and close the lid, reconnect the cable, log out (`.forSession` resets).
+While the screen is disabled, `mbd-probe` intercepts `SIGINT` and `SIGTERM`
+(`DispatchSource.makeSignalSource`, `signal(SIGINT, SIG_IGN)`) and turns the screen back on
+before exiting, so Ctrl-C also brings the screen back.
 
-### 1.6 Разведка на железе (вместе с пользователем)
+### 1.6 Hardware reconnaissance (together with the user)
 
-Каждый пункт выполняется пользователем или агентом с согласия пользователя; результат
-записывается в чек-лист `docs/reference/hardware.md`. Пункты 4–6 гасят экран: перед
-каждым предупредить пользователя.
+Each item is performed by the user or by the agent with the user's consent; the result is
+recorded in the checklist in `docs/reference/hardware.md`. Items 4–6 blank the screen: warn
+the user before each one.
 
-1. `mbd-probe displays`: какой Product ID на USB-C, какой на HDMI; сопоставились ли оба
-   DDC-сервиса с дисплеями по `IODisplayLocation`.
-2. `ddc get` яркости (0x10) на обоих LG; `ddc set` яркости на 30 и обратно. Подобрать
-   паузу перед чтением (начать с 50 мс, уменьшать). Сохранить сырые ответы как фикстуры
-   `Tests/DisplayCoreTests/Fixtures/ddc/*.hex` (это не персональные данные).
-3. `ddc get` для 0x12, 0x62, 0x8D, 0x60, 0xD6: что поддерживается.
-4. `power off <встроенный> --revert-after 10` в трёх состояниях: встроенный отдельным
-   экраном; встроенный в зеркалировании (текущее состояние пользователя); после этого
-   проверить, что окна вернулись и раскладка не сломалась.
-5. Отключить встроенный (`--revert-after 60`), за это время усыпить и разбудить Mac:
-   остался ли экран отключённым после пробуждения.
-6. Отключить встроенный (`--revert-after 30`) и за это время выдернуть оба внешних кабеля:
-   включает ли macOS встроенный сам, без нашего сторожа. Это определяет, насколько опасно
-   завершение приложения с отключённым экраном (правило 7 в `PLAN.md`). Предупредить
-   пользователя: до 30 с без изображения, потом `mbd-probe` вернёт экран.
-7. `brightness get/set` встроенного.
-8. `keys`: какие события дают клавиши яркости и громкости на встроенной клавиатуре.
-   **Отложено (2026-12-22, решение пользователя):** на macOS 26+ список Accessibility
-   без кнопки «+» — приложение попадает туда только само через системный запрос, а процесс
-   под `opencode-pty` в списке не отображается. Нужен запуск из обычного окна терминала
-   с выданным Accessibility; сделать перед этапом 6 (медиаклавиши). `mbd-probe keys`
-   уже вызывает `AXIsProcessTrustedWithOptions(prompt: true)` и корректно ждёт.
-9. Сохранить полные строки `EDID UUID` обоих LG в
-   `Tests/DisplayCoreTests/Fixtures/edid-uuid.txt` (это не серийные номера, но проверить,
-   что в строке нет серийника; если есть — заменить эти байты вымышленными).
+1. `mbd-probe displays`: which Product ID on USB-C, which on HDMI; did both DDC services
+   match to displays by `IODisplayLocation`.
+2. `ddc get` brightness (0x10) on both LGs; `ddc set` brightness to 30 and back. Find the
+   pause before reading (start at 50 ms, decrease it). Save the raw replies as fixtures
+   `Tests/DisplayCoreTests/Fixtures/ddc/*.hex` (this is not personal data).
+3. `ddc get` for 0x12, 0x62, 0x8D, 0x60, 0xD6: what is supported.
+4. `power off <built-in> --revert-after 10` in three states: the built-in as a separate
+   screen; the built-in in mirroring (the user's current state); afterwards check that the
+   windows returned and the arrangement did not break.
+5. Turn the built-in off (`--revert-after 60`), and during that time put the Mac to sleep and
+   wake it up: does the screen stay disabled after wake.
+6. Turn the built-in off (`--revert-after 30`) and during that time unplug both external
+   cables: does macOS turn the built-in back on by itself, without our watchdog. This
+   determines how dangerous quitting the app with a disabled screen is (rule 7 in `PLAN.md`).
+   Warn the user: up to 30 s without an image, then `mbd-probe` brings the screen back.
+7. `brightness get/set` for the built-in.
+8. `keys`: what events the brightness and volume keys on the built-in keyboard produce.
+   **Deferred (2026-12-22, user decision):** on macOS 26+ the Accessibility list has no "+"
+   button — an app gets into it only by itself via a system prompt, and a process under
+   `opencode-pty` does not appear in the list. Running it from a regular terminal window with
+   Accessibility granted is required; do this before phase 6 (media keys). `mbd-probe keys`
+   already calls `AXIsProcessTrustedWithOptions(prompt: true)` and waits correctly.
+9. Save the full `EDID UUID` strings of both LGs to
+   `Tests/DisplayCoreTests/Fixtures/edid-uuid.txt` (these are not serial numbers, but check
+   that the string contains no serial number; if it does — replace those bytes with
+   fictional ones).
 
-**Решения по итогам (записать в `PLAN.md`, таблица решений):**
+**Decisions from the results (record in `PLAN.md`, decisions table):**
 
-- DDC на HDMI работает → этап 4 как в плане; не работает → для этого монитора гамма.
-- SkyLight работает и возвращает экран → этап 3 по основному пути; иначе запасной путь
-  (зеркалирование + яркость 0) становится основным.
+- DDC over HDMI works → phase 4 as planned; does not work → gamma for this monitor.
+- SkyLight works and brings the screen back → phase 3 on the primary path; otherwise the
+  fallback path (mirroring + brightness 0) becomes the primary one.
 
-## Тесты
+## Tests
 
-- `EDIDUUIDTests`: разбор реальных строк, мусорные строки → `nil`.
-- `DisplayIdentityTests`: построение из подделки `DisplaySystem` и словаря IORegistry.
-- `ReconfigurationDebouncerTests`: пачка событий → один `refresh` (часы подменяются).
-- `SnapshotDiffTests`: изменение набора дисплеев и главного экрана распознаётся; смена
-  зеркалирования не меняет `DisplaySetSignature`.
-- `SnapshotHubTests`: подписчики вызываются по приоритету; отписка по токену.
-- `DDCPacketTests`: контрольные суммы известных пакетов, разбор синтетического ответа
-  (реальные ответы добавляются после разведки).
+- `EDIDUUIDTests`: parsing real strings, garbage strings → `nil`.
+- `DisplayIdentityTests`: building from a fake `DisplaySystem` and IORegistry dictionary.
+- `ReconfigurationDebouncerTests`: a burst of events → one `refresh` (the clock is substituted).
+- `SnapshotDiffTests`: a change of the display set and of the main screen is detected; a
+  mirroring change does not change `DisplaySetSignature`.
+- `SnapshotHubTests`: subscribers are called by priority; unsubscription by token.
+- `DDCPacketTests`: checksums of known packets, parsing a synthetic reply (real replies are
+  added after reconnaissance).
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [x] Снимок содержит все три дисплея с корректными флагами в текущей конфигурации
-      пользователя (главный LG + встроенный в зеркале + второй LG) — проверено
+- [x] The snapshot contains all three displays with correct flags in the user's current
+      configuration (main LG + built-in in mirroring + second LG) — verified with
       `mbd-probe displays` 2026-12-22.
-- [x] Подключение и отключение монитора обновляет меню за ≤ 1 с, без двойных обновлений
-      в логе — проверено 2026-12-22: один `refresh()` на выдёргивание и на возврат,
-      в unified-логе по одной строке `Display set changed` на событие.
-- [x] `DisplayIdentity` одного и того же монитора совпадает до и после переподключения
-      (проверено через `mbd-probe displays`: LG HDMI — один identity до и после).
-- [x] Чек-лист разведки в `hardware.md` заполнен (пп. 4–6 и 8 перенесены в
-      «Отложенные задачи» `PLAN.md`), решения записаны в `PLAN.md`.
-- [x] **[пользователь]** Меню показывает правильные имена и режимы — подтверждено
-      скриншотом 2026-12-22.
+- [x] Connecting and disconnecting a monitor updates the menu in ≤ 1 s, with no double
+      refreshes in the log — verified 2026-12-22: one `refresh()` per unplug and per replug,
+      one `Display set changed` line per event in the unified log.
+- [x] The `DisplayIdentity` of the same monitor matches before and after reconnection
+      (verified via `mbd-probe displays`: LG HDMI — one identity before and after).
+- [x] The reconnaissance checklist in `hardware.md` is filled in (items 4–6 and 8 moved to
+      "Deferred tasks" in `PLAN.md`), the decisions are recorded in `PLAN.md`.
+- [x] **[user]** The menu shows the correct names and modes — confirmed by
+      screenshot 2026-12-22.
 
-## Известные проблемы
+## Known issues
 
-- `mbd-probe events` вживую не подтверждён: при реальном выдёргивании кабеля (2026-12-22)
-  слушатель не напечатал ни одного события, хотя приложение в это же время обновлялось —
-  то есть `CGDisplayRegisterReconfigurationCallback` в CLI-процессе под `script`/из
-  не-GUI-сессии не срабатывает (добавление `NSApplication.shared` не помогло). Разобраться
-  на этапе 2, когда `events` понадобится для сна/пробуждения.
+- `mbd-probe events` is unverified live: during a real cable unplug (2026-12-22) the listener
+  printed not a single event, although the app was updating at the same time — i.e.
+  `CGDisplayRegisterReconfigurationCallback` in a CLI process under `script`/from a non-GUI
+  session does not fire (adding `NSApplication.shared` did not help). Figure this out in
+  phase 2, when `events` is needed for sleep/wake.
 
-## Подводные камни
+## Pitfalls
 
-- `CGDisplayBounds` для зеркалируемого дисплея совпадает с bounds источника.
-- У зеркалируемого дисплея нет `NSScreen`: имя берётся из IORegistry.
-- `CGDisplayModelNumber` и `CGDisplaySerialNumber` для встроенного дают значения Apple;
-  `isBuiltin` надёжнее.
-- Не держать `CGDisplayMode` в модели: это CF-объект, не `Sendable`. Только значения.
+- `CGDisplayBounds` of a mirrored display is the same as the source's bounds.
+- A mirrored display has no `NSScreen`: the name comes from IORegistry.
+- `CGDisplayModelNumber` and `CGDisplaySerialNumber` return Apple values for the built-in;
+  `isBuiltin` is more reliable.
+- Do not keep `CGDisplayMode` in the model: it is a CF-object, not `Sendable`. Values only.

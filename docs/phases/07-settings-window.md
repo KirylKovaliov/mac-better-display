@@ -1,90 +1,90 @@
-# Этап 7. Окно настроек
+# Phase 7. Settings window
 
-**Цель:** полноценное окно настроек: визуальная раскладка перетаскиванием, редакторы
-профилей, правил и горячих клавиш, настройки дисплеев.
+**Goal:** a full settings window: visual drag-and-drop arrangement, editors for profiles,
+rules, and hotkeys, display settings.
 
-**Предусловия:** этапы 5 и 6.
+**Prerequisites:** stages 5 and 6.
 
-## Задачи
+## Tasks
 
-### 7.1 Каркас окна
+### 7.1 Window skeleton
 
-- `Settings { SettingsView() }`, `TabView` со вкладками ниже, минимальный размер 720 × 520.
-- Открытие из меню через `SettingsLink`; активация приложения без Dock:
-  при появлении окна `NSApp.setActivationPolicy(.regular)` + `NSApp.activate()`,
-  при закрытии последнего окна — обратно `.accessory`. Отслеживать через
-  `NSWindow.willCloseNotification` для окна настроек.
+- `Settings { SettingsView() }`, a `TabView` with the tabs below, minimum size 720 × 520.
+- Opening from the menu via `SettingsLink`; activating the app without a Dock icon:
+  when the window appears, `NSApp.setActivationPolicy(.regular)` + `NSApp.activate()`;
+  when the last window closes — back to `.accessory`. Track via
+  `NSWindow.willCloseNotification` for the settings window.
 
-### 7.2 Вкладка «Общие»
+### 7.2 "General" tab
 
-Запуск при входе (этап 8 реализует сервис, здесь переключатель), шаг яркости, цель
-хоткеев, синхронизация яркости с встроенным, перехват медиаклавиш (со статусом
-Accessibility), «Держать встроенный выключенным после сна», время подтверждения,
-задержка автоприменения.
+Launch at login (stage 8 implements the service; here it is just the toggle), brightness step, hotkey
+target, brightness sync with the built-in display, media key interception (with Accessibility
+status), "Keep built-in display off after sleep", confirmation time,
+auto-apply delay.
 
-### 7.3 Вкладка «Дисплеи»
+### 7.3 "Displays" tab
 
-Для каждого дисплея (включая отключённые): алиас имени, метод яркости (авто / DDC /
-системный / программный), метод выключения (для встроенного), кнопка «Проверить DDC»
-(читает 0x10 и показывает результат), сведения: vendor:product, порт, режим, возможности.
-Отдельный блок «Звук»: какое аудиоустройство какому монитору соответствует
-(`audioDeviceDisplayMap`, этап 6).
+For each display (including disabled ones): name alias, brightness method (auto / DDC /
+system / software), power-off method (for the built-in one), a "Test DDC" button
+(reads 0x10 and shows the result), details: vendor:product, port, mode, capabilities.
+A separate "Audio" block: which audio device corresponds to which monitor
+(`audioDeviceDisplayMap`, stage 6).
 
-### 7.4 Вкладка «Раскладка» (`App/Sources/Settings/Arrangement/`)
+### 7.4 "Arrangement" tab (`App/Sources/Settings/Arrangement/`)
 
-- Холст: прямоугольники дисплеев в масштабе (по `bounds` в точках), подписи, полоска
-  меню на главном.
-- Перетаскивание с прилипанием к краям других дисплеев (порог 12 px холста), запрет
-  перекрытий; вычисления — `ArrangementMath` в DisplayCore (`snap`, `resolveOverlaps`,
-  `normalize`), холст только рисует и передаёт жесты.
-- Главный экран: перетащить полоску меню на другой дисплей или кнопка «Сделать главным».
-- Зеркалирование: контекстное меню «Зеркалировать на…».
-- «Применить» — через тот же `ProfileApplier` (временный профиль без DDC) с подтверждением
-  из этапа 2; «Сбросить» — вернуть текущее состояние системы.
-- Кнопка «Сохранить как профиль…».
+- Canvas: display rectangles to scale (from `bounds` in points), labels, the menu
+  bar on the main display.
+- Dragging with snapping to the edges of other displays (threshold 12 px of the canvas), overlaps
+  forbidden; the computations live in `ArrangementMath` in DisplayCore (`snap`, `resolveOverlaps`,
+  `normalize`) — the canvas only draws and forwards gestures.
+- Main display: drag the menu bar onto another display, or the "Make Main" button.
+- Mirroring: a context menu "Mirror On…".
+- "Apply" — through the same `ProfileApplier` (a temporary profile without DDC) with the confirmation
+  from stage 2; "Reset" — restore the current system state.
+- A "Save as Profile…" button.
 
-### 7.5 Вкладка «Профили»
+### 7.5 "Profiles" tab
 
-- Список слева (добавить, дублировать, удалить, переименовать), детали справа:
-  - «Автоприменение» и статус совпадения с текущим набором дисплеев;
-  - таблица дисплеев профиля: включён, главный, режим (выбор из `ModeCatalog`, если
-    дисплей подключён), зеркало, яркость/контраст/громкость с флажком «не менять»;
-  - мини-холст раскладки (переиспользовать компонент 7.4 в режиме редактирования профиля);
-  - сочетание клавиш (`KeyboardShortcuts.Recorder`);
-  - «Обновить из текущего состояния», «Применить сейчас».
-- Каждое поле дисплея можно оставить «не менять» (`nil`) — частичные профили.
-- Валидация при сохранении — по `data-model.md`: не больше одного главного, не одновременно
-  «выключен» и «зеркало». «Хотя бы один включённый» проверяется при применении
-  (`PowerGuard`), но редактор предупреждает, если профиль выключает все известные дисплеи.
+- List on the left (add, duplicate, delete, rename), details on the right:
+  - "Auto-apply" and the match status against the current set of displays;
+  - a table of the profile's displays: enabled, main, mode (a picker over `ModeCatalog` if
+    the display is connected), mirror, brightness/contrast/volume with a "do not change" checkbox;
+  - a mini arrangement canvas (reuse the 7.4 component in profile-editing mode);
+  - keyboard shortcut (`KeyboardShortcuts.Recorder`);
+  - "Update from Current State", "Apply Now".
+- Each display field can be left as "do not change" (`nil`) — partial profiles.
+- Validation on save — per `data-model.md`: no more than one main display, not simultaneously
+  "off" and "mirror". "At least one enabled" is checked at apply time
+  (`PowerGuard`), but the editor warns if the profile turns off all known displays.
 
-### 7.6 Вкладка «Правила»
+### 7.6 "Rules" tab
 
-Таблица: событие, условие (наборы дисплеев из подключённых и известных), профиль,
-включено. Добавление и удаление. Подсказка о встроенном автоприменении.
+A table: event, condition (display sets from connected and known ones), profile,
+enabled. Adding and removing. A hint about built-in auto-apply.
 
-### 7.7 Вкладка «Горячие клавиши»
+### 7.7 "Hotkeys" tab
 
-`KeyboardShortcuts.Recorder` для всех статических действий; профили перечислены с
-рекордерами (дублирует 7.5 для удобства).
+`KeyboardShortcuts.Recorder` for all static actions; profiles are listed with
+recorders (duplicates 7.5 for convenience).
 
-### 7.8 Вкладка «О программе»
+### 7.8 "About" tab
 
-Версия, ссылка на репозиторий, лицензии (`THIRD_PARTY_NOTICES.md` в бандле), кнопка
-экспорта диагностики (этап 8).
+Version, link to the repository, licenses (`THIRD_PARTY_NOTICES.md` in the bundle), a button
+to export diagnostics (stage 8).
 
-## Тесты
+## Tests
 
-- `ArrangementMathTests` дополнить: прилипание при перетаскивании, разрешение перекрытий,
-  нормализация после смены главного, перевод координат холста в CG и обратно.
+- Extend `ArrangementMathTests`: snapping while dragging, resolving overlaps,
+  normalization after changing the main display, converting canvas coordinates to CG and back.
 - `ProfileValidationTests`.
-- Снимки SwiftUI не обязательны; логика держится в DisplayCore и тестируется там.
+- SwiftUI snapshots are not required; the logic lives in DisplayCore and is tested there.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Раскладку можно поменять перетаскиванием и применить; результат
-      совпадает с Системными настройками → Дисплеи.
-- [ ] **[пользователь]** Профиль создаётся, редактируется (режим, яркость, хоткей) и
-      применяется из окна.
-- [ ] **[пользователь]** Окно открывается поверх других приложений, Dock-иконка появляется
-      только пока окно открыто.
-- [ ] Все настройки переживают перезапуск приложения.
+- [ ] **[user]** The arrangement can be changed by dragging and applied; the result
+      matches System Settings → Displays.
+- [ ] **[user]** A profile is created, edited (mode, brightness, hotkey) and
+      applied from the window.
+- [ ] **[user]** The window opens above other apps; the Dock icon appears
+      only while the window is open.
+- [ ] All settings survive an app restart.

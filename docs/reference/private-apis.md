@@ -1,14 +1,14 @@
-# Приватные и недокументированные API
+# Private and undocumented APIs
 
-Все функции ниже загружаются во время выполнения через `dlopen` + `dlsym`. Никаких
-`@_silgen_name`, bridging-заголовков с объявлениями приватных функций и линковки с
-приватными фреймворками: если символа нет, мы должны узнать об этом без падения.
+All functions below are loaded at runtime via `dlopen` + `dlsym`. No `@_silgen_name`,
+no bridging headers declaring private functions, no linking against private frameworks:
+if a symbol is missing, we must find out about it without crashing.
 
-Наличие символов на macOS 27.3 проверено, см. `hardware.md`. Сигнатуры взяты из открытых
-проектов (MonitorControl, m1ddc, DisableMonitor, displayplacer) и не гарантированы Apple.
-При любом расхождении поведения записывайте находку сюда.
+Symbol availability on macOS 27.3 has been verified, see `hardware.md`. Signatures were
+taken from open-source projects (MonitorControl, m1ddc, DisableMonitor, displayplacer)
+and are not guaranteed by Apple. Whenever behavior diverges, record the finding here.
 
-## Загрузчик
+## Loader
 
 `Packages/DisplayCore/Sources/DisplayCore/Support/PrivateSymbols.swift`:
 
@@ -21,8 +21,8 @@ enum PrivateLibrary: String {
     case coreDisplay     = "/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay"
     case ioKit           = "/System/Library/Frameworks/IOKit.framework/IOKit"
 
-    /// macOS 27 перенёс CoreDisplay из PrivateFrameworks в публичную директорию; на
-    /// старых системах резервируется старый путь. Найденное записываем сюда.
+    /// macOS 27 moved CoreDisplay from PrivateFrameworks to the public directory; on
+    /// older systems the old path is kept as a fallback. Record what is found here.
     var alternatePaths: [String] {
         switch self {
         case .coreDisplay: ["/System/Library/PrivateFrameworks/CoreDisplay.framework/CoreDisplay"]
@@ -35,7 +35,7 @@ public protocol SymbolResolver: Sendable {
     func resolve(_ name: String, in library: PrivateLibrary) -> UnsafeMutableRawPointer?
 }
 
-/// Боевой резолвер. Хэндлы dlopen не закрываются: библиотеки системные.
+/// Production resolver. dlopen handles are never closed: the libraries are system ones.
 public struct DlsymResolver: SymbolResolver {
     public init() {}
     public func resolve(_ name: String, in library: PrivateLibrary) -> UnsafeMutableRawPointer? {
@@ -56,15 +56,15 @@ extension SymbolResolver {
 }
 ```
 
-- Каждый сервис с приватными API получает `SymbolResolver` в инициализаторе (по умолчанию
-  `DlsymResolver()`) и загружает свои функции один раз, в `init`, в хранимые свойства.
-  Никаких глобальных `static let`: иначе тест не сможет подменить загрузку.
-- Тесты передают резолвер, возвращающий `nil` (или только часть символов), и проверяют,
-  что функция недоступна, а приложение работает.
-- Для каждой группы функций есть `isAvailable`, по которому UI скрывает функцию и пишет
-  причину в диагностику.
+- Every service that uses private APIs receives a `SymbolResolver` in its initializer
+  (default `DlsymResolver()`) and loads its functions once, in `init`, into stored
+  properties. No global `static let`: otherwise a test could not substitute the loading.
+- Tests pass a resolver that returns `nil` (or only some of the symbols) and verify that
+  the feature is unavailable while the app keeps working.
+- Each group of functions has an `isAvailable`, based on which the UI hides the feature
+  and writes the reason into diagnostics.
 
-## SkyLight: включение и выключение дисплея
+## SkyLight: enabling and disabling a display
 
 ```swift
 typealias CGSConfigureDisplayEnabledFn =
@@ -72,40 +72,44 @@ typealias CGSConfigureDisplayEnabledFn =
 // resolver.load("CGSConfigureDisplayEnabled", from: .skyLight, as: CGSConfigureDisplayEnabledFn.self)
 ```
 
-Использование: внутри транзакции CoreGraphics.
+Usage: inside a CoreGraphics transaction.
 
 ```swift
 var config: CGDisplayConfigRef?
 guard CGBeginDisplayConfiguration(&config) == .success else { throw … }
 let err = configureEnabled(config, displayID, false)
 guard err == .success else { CGCancelDisplayConfiguration(config); throw … }
-CGCompleteDisplayConfiguration(config, .forSession)   // НЕ .permanently
+CGCompleteDisplayConfiguration(config, .forSession)   // NOT .permanently
 ```
 
-Известное поведение (проверено спаиками этапа 3, 2026-12-22, подробности — `hardware.md`):
+Known behavior (verified by the phase 3 spikes, 2026-12-22, details in `hardware.md`):
 
-- Отключённый дисплей исчезает из `CGGetActiveDisplayList` **и из** `CGGetOnlineDisplayList`
-  (исключение — когда он остался последним дисплеем: в online висит, но тёмный). Поэтому
-  ID отключённых дисплеев и их `DisplayIdentity` мы храним сами (в памяти и в
-  `UserDefaults`), иначе включить обратно будет нечего.
-- Для включения обратно — тот же вызов с `true`: ID сохраняется, режим прежний, зеркало
-  восстанавливается системой само. `CGSGetDisplayList` / `SLSGetDisplayList` (сигнатура
+- A disabled display disappears from `CGGetActiveDisplayList` **and from**
+  `CGGetOnlineDisplayList` (exception — when it is left as the only display: it stays in
+  the online list, but dark). That is why we store the IDs of disabled displays and their
+  `DisplayIdentity` ourselves (in memory and in `UserDefaults`), otherwise there would be
+  nothing to re-enable.
+- To turn it back on — the same call with `true`: the ID is preserved, the mode is the
+  previous one, and mirroring is restored by the system on its own. `CGSGetDisplayList` /
+  `SLSGetDisplayList` (signature
   `@convention(c) (UInt32, UnsafeMutablePointer<CGDirectDisplayID>?, UnsafeMutablePointer<UInt32>?) -> CGError`)
-  не понадобился; оставить как резерв на случай смены поведения.
-- **Неактивного участника зеркала можно отключать, не снимая зеркалирования** — гаснет
-  только он, набор и зеркало восстанавливаются при включении (S1). Снятие зеркалирования
-  (`CGConfigureDisplayMirrorOfDisplay(config, id, kCGNullDirectDisplay)`) отдельной
-  транзакцией нужно только если отключаем **активного** мастера набора (не проверяено —
-  снимать по умолчанию; после снятия macOS переназначает главный экран сам).
-- Отключить можно и главный дисплей: `main` переезжает на другой активный автоматически,
-  при возврате — обратно (S2). Явный `makeMain` оставляем, чтобы выбирать, какой дисплей
-  станет главным.
-- Сон/пробуждение отключённое состояние не сбрасывают; **если внешних не осталось, macOS
-  встроенный сама не включает** — отсюда `reenableOnQuit` по умолчанию вкл и сторож.
-- Закрытая крышка уже «выключает» встроенный экран системно: в этом состоянии наше
-  отключение не нужно и не применяется.
+  turned out unnecessary; keep it as a fallback in case the behavior changes.
+- **An inactive mirroring participant can be disabled without removing the mirroring** —
+  only it blanks; the set and the mirror are restored when it is turned back on (S1).
+  Removing the mirroring
+  (`CGConfigureDisplayMirrorOfDisplay(config, id, kCGNullDirectDisplay)`) in a separate
+  transaction is needed only when disabling the **active** master of the set (unverified —
+  do not remove by default; after removal macOS reassigns the main display itself).
+- The main display can also be turned off: `main` moves to another active display
+  automatically, and moves back on return (S2). We keep an explicit `makeMain` to choose
+  which display becomes the main one.
+- Sleep/wake does not reset the disabled state; **if no external displays are left, macOS
+  does not turn the built-in display back on itself** — hence `reenableOnQuit` on by
+  default and the watchdog.
+- A closed lid already "disables" the built-in display at the system level: in that state
+  our disabling is unnecessary and is not applied.
 
-## DisplayServices: яркость встроенного экрана
+## DisplayServices: built-in display brightness
 
 ```swift
 typealias DSGetBrightnessFn       = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
@@ -113,36 +117,36 @@ typealias DSSetBrightnessFn       = @convention(c) (CGDirectDisplayID, Float) ->
 typealias DSCanChangeBrightnessFn = @convention(c) (CGDirectDisplayID) -> Bool
 ```
 
-- Возвращаемое значение `0` — успех. Яркость 0.0…1.0.
-- Работает для встроенного экрана и для дисплеев Apple (Studio Display, Pro Display XDR).
-  Для остальных `CanChangeBrightness` возвращает `false`.
-- `DisplayServicesBrightnessChanged` на macOS 27.3 **отсутствует**. Чтобы следить за
-  изменением яркости встроенного экрана (синхронизация внешних с встроенным),
-  опрашиваем `GetBrightness` раз в секунду, только когда синхронизация включена.
-- Яркость 0.0 у встроенного экрана не гасит подсветку полностью на всех моделях. Для
-  запасного пути «выключения» это приемлемо: экран зеркалирует внешний.
+- Return value `0` means success. Brightness is 0.0…1.0.
+- Works for the built-in display and for Apple displays (Studio Display, Pro Display XDR).
+  For all others `CanChangeBrightness` returns `false`.
+- `DisplayServicesBrightnessChanged` is **absent** on macOS 27.3. To track changes of the
+  built-in display brightness (syncing external displays with the built-in one),
+  poll `GetBrightness` once per second, only when synchronization is enabled.
+- Brightness 0.0 does not fully blank the backlight of the built-in display on all models.
+  That is acceptable for the "disable" fallback: the display mirrors the external one.
 
-## CoreDisplay: словарь информации о дисплее
+## CoreDisplay: display information dictionary
 
 ```swift
 typealias CDCreateInfoDictionaryFn = @convention(c) (CGDirectDisplayID) -> Unmanaged<CFDictionary>?
-// результат по правилу Create: takeRetainedValue()
+// the result follows the Create rule: takeRetainedValue()
 ```
 
-Полезные ключи (проверено, см. `hardware.md`): `IODisplayLocation` (путь фреймбуфера в
+Useful keys (verified, see `hardware.md`): `IODisplayLocation` (the framebuffer's path in
 IORegistry), `kCGDisplayUUID`, `DisplayVendorID`, `DisplayProductID`, `DisplaySerialNumber`,
-`DisplayYearManufacture`, `DisplayWeekManufacture`, `DisplayProductName` (словарь
-локализаций), `kDisplayTransportType`, `kCGDisplayIsVirtualDevice`, `kCGDisplayIsAirPlay`.
+`DisplayYearManufacture`, `DisplayWeekManufacture`, `DisplayProductName` (a dictionary of
+localizations), `kDisplayTransportType`, `kCGDisplayIsVirtualDevice`, `kCGDisplayIsAirPlay`.
 
-Находка (macOS 27.3): фреймворк переехал — файл лежит в
-`/System/Library/Frameworks/CoreDisplay.framework/`, старый путь в `PrivateFrameworks`
-`dlopen` больше не открывает (`not in dyld cache`), поэтому у `.coreDisplay` два пути
-в `PrivateLibrary.alternatePaths`. `IOService:/…/IOMobileFramebufferShim` из
-`IODisplayLocation` резолвится `IORegistryEntryFromPath` без вариантов.
+Finding (macOS 27.3): the framework has moved — the file lives in
+`/System/Library/Frameworks/CoreDisplay.framework/`, `dlopen` no longer opens the old path
+in `PrivateFrameworks` (`not in dyld cache`), so `.coreDisplay` has two paths
+in `PrivateLibrary.alternatePaths`. `IOService:/…/IOMobileFramebufferShim` from
+`IODisplayLocation` resolves via `IORegistryEntryFromPath` without options.
 
-## IOKit: IOAVService (DDC на Apple Silicon)
+## IOKit: IOAVService (DDC on Apple Silicon)
 
-Функции экспортируются из IOKit, но не объявлены в заголовках.
+The functions are exported from IOKit but are not declared in the headers.
 
 ```swift
 typealias IOAVServiceCreateWithServiceFn =
@@ -155,19 +159,20 @@ typealias IOAVServiceWriteI2CFn =
     // (service, chipAddress, dataAddress, inputBuffer, inputBufferSize)
 ```
 
-Подробности протокола и сопоставления сервисов с дисплеями: `ddc.md`.
+Protocol details and service-to-display matching: `ddc.md`.
 
-## Публичные API, которые легко принять за приватные
+## Public APIs that are easy to mistake for private ones
 
-- `CGDisplayCreateUUIDFromDisplayID` — публичный, объявлен в ColorSync
-  (`import ColorSync`), в CoreGraphics символа нет.
-- `CGDisplayModeGetIOFlags` — публичный; флаги `kDisplayModeNativeFlag = 0x0200_0000`,
-  `kDisplayModeDefaultFlag = 0x0000_0004` (IOKit graphics types). Используются, чтобы
-  отметить родной и рекомендуемый режимы.
-- `IORegistryEntryCreateCFProperty`, `IOServiceMatching("DCPAVServiceProxy")` — публичные.
+- `CGDisplayCreateUUIDFromDisplayID` — public, declared in ColorSync
+  (`import ColorSync`), no such symbol in CoreGraphics.
+- `CGDisplayModeGetIOFlags` — public; flags `kDisplayModeNativeFlag = 0x0200_0000`,
+  `kDisplayModeDefaultFlag = 0x0000_0004` (IOKit graphics types). Used to mark the native
+  and the recommended modes.
+- `IORegistryEntryCreateCFProperty`, `IOServiceMatching("DCPAVServiceProxy")` — public.
 
-## Подпись и hardened runtime
+## Signing and hardened runtime
 
-Приватные фреймворки Apple подписаны Apple, поэтому `dlopen` проходит library validation
-даже с hardened runtime. Hardened runtime в проекте выключен (нотаризация не нужна), но
-его включение не должно ломать загрузку. Песочница несовместима с этими API: не включать.
+Apple's private frameworks are signed by Apple, so `dlopen` passes library validation
+even with a hardened runtime. The hardened runtime is turned off in the project (no
+notarization needed), but enabling it must not break loading. The sandbox is
+incompatible with these APIs: do not enable it.

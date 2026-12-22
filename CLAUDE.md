@@ -1,88 +1,91 @@
 # MacBetterDisplay
 
-Утилита для строки меню macOS (Swift 6, SwiftUI, Apple Silicon, macOS 15+): режимы
-дисплеев, раскладка, профили с автоприменением, выключение встроенного экрана, яркость и
-громкость по DDC/CI, глобальные горячие клавиши.
+A macOS menu bar utility (Swift 6, SwiftUI, Apple Silicon, macOS 15+): display modes,
+arrangement, profiles with auto-applying, turning off the built-in display, DDC/CI
+brightness and volume, global hotkeys.
 
-**Начинать с [`docs/PLAN.md`](docs/PLAN.md).** Там решения, архитектура и порядок этапов;
-детали этапов — в `docs/phases/`, справочники — в `docs/reference/` (железо, приватные API,
-DDC, модель данных, внутренние протоколы `core-api.md`). Если этап и справочник
-расходятся, справочник `data-model.md`/`core-api.md` — источник правды по типам, а
-`PLAN.md` — по решениям; расхождение исправить в том же PR.
+**Start with [`docs/PLAN.md`](docs/PLAN.md).** It holds the decisions, architecture and
+phase order; phase details live in `docs/phases/`, reference guides in `docs/reference/`
+(hardware, private APIs, DDC, data model, internal protocols in `core-api.md`). If a
+phase document and a reference guide disagree, `data-model.md`/`core-api.md` is the
+source of truth for types and `PLAN.md` for decisions; fix the discrepancy in the same PR.
 
-## Текущее состояние
+## Current state
 
-Этап 2 выполнен (ветка `phase-2-modes`): `ModeCatalog` (группировка по «выглядит как»,
-HiDPI по умолчанию, дубли и частоты), `ModeController` (транзакция CG, типизированные
-ошибки), общий `PendingChange` (подтверждение с 15-секундным откатом, одно активное
-изменение), `ArrangementMath.normalize/makeMain`, панели подтверждения на изменённом
-дисплее, меню «Разрешение»/«Частота обновления» — принято пользователем (2026-12-22,
-включая откат по таймауту и сохранение режима после «Оставить» и переподключения).
-71 тест. Факты по режимам — в `hardware.md`, раздел «Проверено на этапе 2».
-Подпись пока ad-hoc: `Config/Local.xcconfig` с Team ID не создан.
-Следующий шаг: [этап 3](docs/phases/03-builtin-power.md) — в начале этапа сделать
-отложенные спайки отключения экранов в присутствии пользователя.
+Phase 2 is complete (branch `phase-2-modes`): `ModeCatalog` (grouping by "looks like",
+HiDPI by default, duplicates and refresh rates), `ModeController` (CG transaction,
+typed errors), the shared `PendingChange` (confirmation with a 15-second revert, one
+active change at a time), `ArrangementMath.normalize/makeMain`, confirmation panels on
+the changed display, the "Resolution"/"Refresh Rate" menus — accepted by the user
+(2026-12-22, including the timeout revert and mode persistence after "Keep" and
+reconnection). 71 tests. Facts about modes — in `hardware.md`, section "Verified in
+phase 2". Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not been
+created. Next step: [phase 3](docs/phases/03-builtin-power.md) — at the start of the
+phase, run the deferred display-disconnect spikes with the user present.
 
-Обновляйте этот раздел в конце каждого этапа: какой этап закончен, что дальше.
+Update this section at the end of each phase: which phase is done, what comes next.
 
-## Команды
+## Commands
 
 ```bash
 scripts/generate.sh            # xcodegen → MacBetterDisplay.xcodeproj
-scripts/build.sh [Release]     # сборка приложения
-scripts/run.sh                 # сборка Debug и запуск
-scripts/test.sh                # тесты DisplayCore
+scripts/build.sh [Release]     # build the app
+scripts/run.sh                 # build Debug and launch
+scripts/test.sh                # DisplayCore tests
 swift run --package-path Packages/DisplayCore mbd-probe help
 ```
 
-`xcode-select` на машине указывает на Command Line Tools. Скрипты сами выставляют
-`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`; для разовых команд делайте так же.
-`sudo xcode-select -s …` не запускать: это решение пользователя.
+`xcode-select` on this machine points at the Command Line Tools. The scripts set
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` themselves; do the same for
+one-off commands. Do not run `sudo xcode-select -s …`: that is the user's decision.
 
-## Правила
+## Rules
 
-### Безопасность дисплеев
+### Display safety
 
-- Ни одна операция не должна оставить ноль включённых дисплеев. Проверка — до вызова системы
-  (`PowerGuard`), сторож `PowerWatchdog` — первым подписчиком `SnapshotHub`.
-- Отключение дисплея — только `CGConfigureOption.forSession`. Ручная смена режима — сначала
-  `.forSession`, `.permanently` только после подтверждения.
-- Эксперименты, которые могут погасить экран (`mbd-probe power off`, смена режимов на
-  железе), запускать только после предупреждения пользователя и только с автооткатом
-  (`--revert-after`).
-- Агент не видит мониторы. Пункты критериев приёмки с пометкой **[пользователь]**
-  подтверждает человек; не отмечайте их выполненными сами.
+- No operation may leave zero displays turned on. Check before the system call
+  (`PowerGuard`); the `PowerWatchdog` must be the first subscriber of `SnapshotHub`.
+- Turning a display off — only via `CGConfigureOption.forSession`. A manual mode
+  change — `.forSession` first, `.permanently` only after confirmation.
+- Experiments that may black out the screen (`mbd-probe power off`, changing modes on
+  real hardware) may only be run after warning the user and only with an automatic
+  revert (`--revert-after`).
+- The agent cannot see the monitors. Acceptance criteria items marked **[user]** are
+  confirmed by a human; do not mark them done yourself.
 
-### Приватные API
+### Private APIs
 
-- Только `dlopen`/`dlsym` через внедряемый `SymbolResolver` (`PrivateSymbols.swift`).
-  Никаких `@_silgen_name`, объявлений в bridging-заголовках, линковки с приватными
-  фреймворками и глобальных `static let` с загруженными функциями.
-- Отсутствие символа отключает функцию, а не роняет приложение.
-- Новые находки о поведении API — в `docs/reference/private-apis.md` или `hardware.md`.
+- Only `dlopen`/`dlsym` through the injectable `SymbolResolver` (`PrivateSymbols.swift`).
+  No `@_silgen_name`, no declarations in bridging headers, no linking against private
+  frameworks, no global `static let` holding loaded functions.
+- A missing symbol disables the feature, it does not crash the app.
+- New findings about API behavior go to `docs/reference/private-apis.md` or `hardware.md`.
 
-### Код
+### Code
 
-- Логика — в `Packages/DisplayCore` (без SwiftUI и без AppKit), UI — в `App/`. DisplayCore
-  не формирует строк для пользователя: отдаёт данные, текст собирает приложение.
-- Обёртка над `UserDefaults` — `AppSettings`, не `Settings` (конфликт со сценой SwiftUI).
-- Модель — значения, `Sendable`. `CGDisplayMode` и другие CF-объекты в модели не хранить.
-- Строгий параллелизм Swift 6 без предупреждений. Блокирующий DDC-ввод-вывод — только на
-  собственном исполнителе актора `DDCChannel`, не на `MainActor` и не в кооперативном пуле.
-- Чистые компоненты (`ModeCatalog`, `ArrangementMath`, `DisplayMatcher`, `ProfilePlanner`,
-  `DDCPacket`, `EDIDUUID`, `TriggerEngine`, `ProfileStore`, `MediaKeyDecoder`) покрыты
-  тестами Swift Testing. Системные зависимости — за протоколами, в тестах подделки.
-- Логирование через `Log.<категория>` (`os.Logger`). Серийные номера — `privacy: .private`.
-- Идентификаторы и комментарии в коде — на английском (публичный репозиторий).
-  Документация в `docs/` — на русском. Строки UI — через String Catalog
-  (`Localizable.xcstrings`): английский как язык разработки, русский перевод.
+- Logic lives in `Packages/DisplayCore` (no SwiftUI and no AppKit), UI in `App/`.
+  DisplayCore does not build user-facing strings: it returns data, the app assembles
+  the text.
+- The `UserDefaults` wrapper is `AppSettings`, not `Settings` (conflicts with the
+  SwiftUI scene).
+- The model is value types, `Sendable`. Do not store `CGDisplayMode` or other
+  CF-objects in the model.
+- Strict Swift 6 concurrency with no warnings. Blocking DDC I/O only on the
+  `DDCChannel` actor's own executor, never on `MainActor` or in the cooperative pool.
+- Pure components (`ModeCatalog`, `ArrangementMath`, `DisplayMatcher`, `ProfilePlanner`,
+  `DDCPacket`, `EDIDUUID`, `TriggerEngine`, `ProfileStore`, `MediaKeyDecoder`) are
+  covered by Swift Testing tests. System dependencies sit behind protocols, with
+  fakes in tests.
+- Logging via `Log.<category>` (`os.Logger`). Serial numbers — `privacy: .private`.
+- Identifiers and comments in code — in English (public repository).
+  Documentation in `docs/` — in English. UI strings — via the String Catalog
+  (`Localizable.xcstrings`): English as the development language, Russian translation.
 
-### Репозиторий
+### Repository
 
-- Публичный, лицензия MIT. Код из MonitorControl или m1ddc (MIT) — только с записью в
+- Public, MIT license. Code from MonitorControl or m1ddc (MIT) — only with an entry in
   `THIRD_PARTY_NOTICES.md`.
-- Серийные номера мониторов и Team ID не коммитить. `Config/Local.xcconfig` в `.gitignore`.
-- Один этап — одна ветка `phase-N-<slug>`. Коммитить и пушить, только когда просит
-  пользователь.
-- Устанавливать что-либо (`brew install xcodegen` и т. п.) — после согласия пользователя.
-- Если решение из таблицы в `docs/PLAN.md` меняется, обновить таблицу в том же PR.
+- Do not commit monitor serial numbers or Team IDs. `Config/Local.xcconfig` is in `.gitignore`.
+- One phase — one `phase-N-<slug>` branch. Commit and push only when the user asks.
+- Installing anything (`brew install xcodegen`, etc.) — only after the user agrees.
+- If a decision from the table in `docs/PLAN.md` changes, update the table in the same PR.

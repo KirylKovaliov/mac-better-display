@@ -1,118 +1,118 @@
-# Этап 2. Разрешение и частота
+# Phase 2. Resolution and refresh rate
 
-**Цель:** выбор режима дисплея из меню с подтверждением и автоматическим откатом.
+**Goal:** choosing a display mode from the menu with confirmation and automatic revert.
 
-**Предусловия:** этап 1. Фикстуры режимов: `mbd-probe modes <id> --json` для каждого из
-трёх дисплеев → `Tests/DisplayCoreTests/Fixtures/modes/{builtin,lg-usbc,lg-hdmi}.json`.
+**Prerequisites:** phase 1. Mode fixtures: `mbd-probe modes <id> --json` for each of the
+three displays → `Tests/DisplayCoreTests/Fixtures/modes/{builtin,lg-usbc,lg-hdmi}.json`.
 
-## Задачи
+## Tasks
 
-### 2.1 Каталог режимов (`Modes/ModeCatalog.swift`, чистый код)
+### 2.1 Mode catalog (`Modes/ModeCatalog.swift`, pure code)
 
-На входе — `[DisplayMode]`, на выходе — структура для UI:
+Input — `[DisplayMode]`, output — a structure for the UI:
 
-- убрать `!isUsableForDesktop`;
-- убрать дубли по `(width, height, pixelWidth, pixelHeight, refreshRate округлённая до 0,01)`;
-- сгруппировать по «выглядит как» (`width × height`); внутри группы — HiDPI и обычный
-  варианты, внутри варианта — список частот по убыванию;
-- отметить родной (`isNative`) и рекомендуемый (`isDefault`) режимы;
-- сортировка групп: по ширине по убыванию;
-- флаг «только HiDPI» (по умолчанию для Retina-экранов и 4K показываем HiDPI и родное
-  разрешение, остальное — под «Показать все режимы»).
+- remove `!isUsableForDesktop`;
+- remove duplicates by `(width, height, pixelWidth, pixelHeight, refreshRate rounded to 0.01)`;
+- group by "looks like" (`width × height`); inside a group — HiDPI and normal variants,
+  inside a variant — a list of refresh rates in descending order;
+- mark the native (`isNative`) and recommended (`isDefault`) modes;
+- group sorting: by width, descending;
+- a "HiDPI only" flag (by default, for Retina displays and 4K show HiDPI and the native
+  resolution, the rest under "Show all modes").
 
-Публичный API:
+Public API:
 
 ```swift
 public struct ModeCatalog: Sendable {
     public init(modes: [DisplayMode], current: DisplayMode?)
-    public var groups: [ResolutionGroup]          // для меню
+    public var groups: [ResolutionGroup]          // for the menu
     public func refreshRates(for resolution: ResolutionKey) -> [Double]
-    public func bestMatch(for spec: ModeSpec) -> DisplayMode?   // для профилей (этап 5)
+    public func bestMatch(for spec: ModeSpec) -> DisplayMode?   // for profiles (phase 5)
 }
 ```
 
-### 2.2 Применение (`Modes/ModeController.swift`)
+### 2.2 Applying (`Modes/ModeController.swift`)
 
 ```swift
 @MainActor
 public final class ModeController {
     public init(system: DisplaySystem)
     public func apply(_ mode: DisplayMode, to display: CGDirectDisplayID,
-                      option: CGConfigureOption) throws        // без значения по умолчанию
+                      option: CGConfigureOption) throws        // no default value
 }
 ```
 
-- Ручная смена из меню: сначала `.forSession`; после «Оставить» тот же режим применяется
-  повторно с `.permanently` (это `commit` у `PendingChange`). Если приложение упадёт во
-  время ожидания, система не запомнит неподходящий режим.
-- Профили (этап 5) применяют с `.permanently` сразу, кроме ручного применения с
-  подтверждением — там та же схема.
+- Manual change from the menu: `.forSession` first; after "Keep" the same mode is applied
+  again with `.permanently` (this is `PendingChange`'s `commit`). If the app crashes while
+  waiting, the system will not remember the unsuitable mode.
+- Profiles (phase 5) apply with `.permanently` right away, except manual application with
+  confirmation — the same scheme there.
 
-- Найти `CGDisplayMode` заново: `CGDisplayCopyAllDisplayModes(id, options)` с теми же
-  опциями, что при чтении, и совпадением по `ioModeID`, затем по размерам и частоте.
+- Find the `CGDisplayMode` again: `CGDisplayCopyAllDisplayModes(id, options)` with the same
+  options as when reading, matching by `ioModeID` first, then by dimensions and refresh rate.
 - `CGBeginDisplayConfiguration` → `CGConfigureDisplayWithDisplayMode(config, id, mode, nil)` →
-  `CGCompleteDisplayConfiguration(config, option)`; при ошибке — `CGCancelDisplayConfiguration`.
-- Ошибки — типизированные (`ModeError.modeNotFound`, `.configurationFailed(CGError)`).
+  `CGCompleteDisplayConfiguration(config, option)`; on error — `CGCancelDisplayConfiguration`.
+- Errors are typed (`ModeError.modeNotFound`, `.configurationFailed(CGError)`).
 
-### 2.3 Подтверждение с откатом (`App/Sources/HUD/ConfirmChangePanel.swift`)
+### 2.3 Confirmation with revert (`App/Sources/HUD/ConfirmChangePanel.swift`)
 
-- После смены режима из меню показать на **изменённом** дисплее панель: «Оставить этот
-  режим? Откат через 15 с», кнопки «Оставить» (Return) и «Вернуть» (Esc).
-- `NSPanel`, `.nonactivatingPanel`, уровень `.modalPanel`, по центру экрана, на всех
-  рабочих столах (`collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`).
-- Таймер истёк или «Вернуть» → применить предыдущий режим. Логика таймера и состояния —
-  в DisplayCore (`PendingChange`, `core-api.md`), панель только отображает.
-- `PendingChange` и панель делаются **общими**: текст и действия `commit`/`revert`
-  передаются снаружи. Этап 3 использует их для выключения экрана, этап 5 — для ручного
-  применения профиля, этап 7 — для раскладки из настроек.
-- Если за время ожидания дисплей отключился — отменить ожидание без отката.
-- Автоприменение профилей и правила (этап 5) подтверждения не требуют.
+- After a mode change from the menu, show a panel on the **changed** display: "Keep this
+  mode? Reverting in 15 s", buttons "Keep" (Return) and "Revert" (Esc).
+- `NSPanel`, `.nonactivatingPanel`, level `.modalPanel`, centered on the screen, on all
+  Spaces (`collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`).
+- Timer expired or "Revert" → apply the previous mode. The timer and state logic lives in
+  DisplayCore (`PendingChange`, `core-api.md`), the panel only displays.
+- `PendingChange` and the panel are made **shared**: the text and the `commit`/`revert`
+  actions are passed in from outside. Phase 3 uses them for turning the screen off, phase 5 —
+  for manual profile application, phase 7 — for the arrangement from settings.
+- If the display disconnects while waiting — cancel the wait without a revert.
+- Profile auto-apply and rules (phase 5) do not require confirmation.
 
-### 2.5 Базовая геометрия (`Arrangement/ArrangementMath.swift`, чистый код)
+### 2.5 Basic geometry (`Arrangement/ArrangementMath.swift`, pure code)
 
-`normalize` (сдвинуть координаты так, чтобы главный был в (0, 0)) и `makeMain` (назначить
-главным другой дисплей, пересчитав все координаты). Нужны этапу 3 (смена главного перед
-выключением) и этапу 5. `layout`, `snap`, `resolveOverlaps` добавляются на этапах 5 и 7.
-Сигнатуры — в `core-api.md`.
+`normalize` (shift coordinates so that the main display is at (0, 0)) and `makeMain` (make
+another display the main one, recomputing all coordinates). Needed by phase 3 (switching the
+main display before turning one off) and by phase 5. `layout`, `snap`, `resolveOverlaps` are
+added in phases 5 and 7. Signatures are in `core-api.md`.
 
-### 2.4 Меню
+### 2.4 Menu
 
-Внутри секции дисплея:
+Inside the display's section:
 
-- «Разрешение»: список групп из `ModeCatalog` (HiDPI по умолчанию), отметка текущей,
-  значок «родное»; пункт «Показать все режимы» раскрывает полный список.
-- «Частота»: частоты для текущего разрешения, если их больше одной.
-- Для встроенного экрана с ProMotion показывать частоту как в системе («ProMotion», 120,
-  60, 50, 48, 47,95) — фактические значения из режимов.
+- "Resolution": a list of groups from `ModeCatalog` (HiDPI by default), the current one
+  checked, a "native" badge; a "Show all modes" item expands the full list.
+- "Refresh Rate": the refresh rates for the current resolution, if there is more than one.
+- For a built-in display with ProMotion, show the refresh rate the way the system does
+  ("ProMotion", 120, 60, 50, 48, 47.95) — the actual values from the modes.
 
-## Тесты
+## Tests
 
-- `ModeCatalogTests` на трёх фикстурах: количество групп, отсутствие дублей, текущий режим
-  найден, родной отмечен, HiDPI 1920 × 1080 на 4K присутствует.
-- `bestMatch`: точное совпадение, частота 59,94 против 60, отсутствующий режим → `nil`.
-- `PendingChangeTests`: подтверждение, отказ, истечение таймера, отключение дисплея; новое
-  изменение при активном ожидании подтверждает предыдущее.
-- `ModeControllerTests` с `FakeDisplaySystem`: ручная смена идёт с `.forSession`, `commit` —
-  с `.permanently`.
-- `ArrangementMathTests`: `normalize`, `makeMain` для горизонтальной и вертикальной раскладки.
+- `ModeCatalogTests` on the three fixtures: number of groups, no duplicates, the current mode
+  is found, the native one is marked, HiDPI 1920 × 1080 is present on 4K.
+- `bestMatch`: exact match, refresh rate 59.94 vs 60, a missing mode → `nil`.
+- `PendingChangeTests`: confirmation, rejection, timer expiry, display disconnecting; a new
+  change while a wait is active confirms the previous one.
+- `ModeControllerTests` with `FakeDisplaySystem`: a manual change goes with `.forSession`,
+  `commit` — with `.permanently`.
+- `ArrangementMathTests`: `normalize`, `makeMain` for horizontal and vertical arrangements.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [x] Список режимов в меню совпадает по набору с системными настройками
-      (Системные настройки → Дисплеи → «Показать все разрешения») — подтверждено
-      пользователем 2026-12-22.
-- [x] **[пользователь]** Смена разрешения LG на 2560 × 1440 HiDPI и обратно работает,
-      панель появляется на нужном мониторе — подтверждено 2026-12-22.
-- [x] **[пользователь]** Без подтверждения режим откатывается через 15 с —
-      подтверждено 2026-12-22.
-- [x] После «Оставить» режим сохраняется после переподключения монитора (`.permanently`);
-      без подтверждения — нет — подтверждено пользователем 2026-12-22 (переподключение
-      кабеля после «Оставить»: режим остался).
+- [x] The mode list in the menu matches the system settings as a set
+      (System Settings → Displays → "Show All Resolutions") — confirmed by the
+      user 2026-12-22.
+- [x] **[user]** Changing the LG resolution to 2560 × 1440 HiDPI and back works,
+      the panel appears on the right monitor — confirmed 2026-12-22.
+- [x] **[user]** Without confirmation the mode reverts after 15 s —
+      confirmed 2026-12-22.
+- [x] After "Keep" the mode survives monitor reconnection (`.permanently`);
+      without confirmation it does not — confirmed by the user 2026-12-22 (replugging
+      the cable after "Keep": the mode stayed).
 
-## Подводные камни
+## Pitfalls
 
-- Режим, полученный без `kCGDisplayShowDuplicateLowResolutionModes`, не найдётся в списке
-  с этой опцией и наоборот: опции везде одинаковые.
-- После смены режима меняются `bounds` и могут поехать соседние дисплеи: macOS
-  перекладывает раскладку сам. Не пытаться исправлять на этом этапе (это этап 5).
-- `refreshRate == 0` бывает у встроенных панелей: показывать «—» и не группировать по нему.
+- A mode obtained without `kCGDisplayShowDuplicateLowResolutionModes` will not be found in
+  the list with this option, and vice versa: the options are the same everywhere.
+- After a mode change, `bounds` change and neighboring displays may shift: macOS
+  rearranges the arrangement itself. Do not try to fix it at this phase (that is phase 5).
+- `refreshRate == 0` happens on built-in panels: show "—" and do not group by it.

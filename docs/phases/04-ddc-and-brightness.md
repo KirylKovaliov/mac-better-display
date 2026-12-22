@@ -1,57 +1,57 @@
-# Этап 4. DDC, яркость, контраст, громкость
+# Phase 4. DDC, brightness, contrast, volume
 
-**Цель:** слайдеры яркости для всех экранов (DDC для внешних, DisplayServices для
-встроенного, гамма как запасной путь), контраст и громкость там, где монитор их поддерживает.
+**Goal:** brightness sliders for all displays (DDC for external ones, DisplayServices for the
+built-in, gamma as the fallback path), contrast and volume wherever the monitor supports them.
 
-**Предусловия:** этап 1 (там созданы `DDCPacket`, `DDCTransport`, `IOAVServiceTransport`,
-базовый `DDCServiceLocator`, `DisplayServicesBrightness` — этот этап их расширяет);
-заполнены пункты разведки 1–3, 7 и 9 в `hardware.md`; фикстуры ответов DDC сохранены.
-Протокол: `docs/reference/ddc.md`.
+**Prerequisites:** phase 1 (which created `DDCPacket`, `DDCTransport`, `IOAVServiceTransport`,
+the basic `DDCServiceLocator`, `DisplayServicesBrightness` — this phase extends them);
+reconnaissance items 1–3, 7 and 9 filled in `hardware.md`; DDC reply fixtures saved.
+Protocol: `docs/reference/ddc.md`.
 
-## Задачи
+## Tasks
 
-### 4.1 Пакеты (`DDC/DDCPacket.swift`, чистый код)
+### 4.1 Packets (`DDC/DDCPacket.swift`, pure code)
 
 ```swift
 public enum DDCPacket {
-    public static func setVCP(_ code: UInt8, value: UInt16) -> [UInt8]      // 6 байт
-    public static func getVCPRequest(_ code: UInt8) -> [UInt8]              // 4 байта
+    public static func setVCP(_ code: UInt8, value: UInt16) -> [UInt8]      // 6 bytes
+    public static func getVCPRequest(_ code: UInt8) -> [UInt8]              // 4 bytes
     public static func parseGetVCPReply(_ bytes: [UInt8], expected code: UInt8) throws -> DDCValue
 }
 public struct DDCValue: Sendable, Equatable { public var current: UInt16; public var maximum: UInt16 }
 ```
 
-### 4.2 Транспорт и сервисы (`DDC/`)
+### 4.2 Transport and services (`DDC/`)
 
-- `DDCTransport` и `IOAVServiceTransport` созданы на этапе 1; сигнатуры — в `ddc.md`
-  (с параметрами `chipAddress` и `offset`, `Sendable`).
-- `DDCServiceLocator` (базовый с этапа 1) дополнить запасным сопоставлением по `EDID UUID`
-  и правилом неоднозначности (`ddc.md`). Возвращает `[CGDirectDisplayID: any DDCTransport]`.
-  Пересчитывается при каждом изменении набора дисплеев (подписка `hardware` на `SnapshotHub`).
-- `DDCChannel` — актор на монитор (`ddc.md`, раздел «Устройство»): очередь, паузы, повторы,
-  слияние записей, кэш.
-- `DDCManager` (`@MainActor`): держит каналы по `DisplayIdentity`, при подключении монитора
-  читает возможности (0x10, 0x12, 0x62, 0x8D) и публикует `DisplayCapabilities`; ставит
-  каналы на паузу на время сна экранов.
+- `DDCTransport` and `IOAVServiceTransport` were created in phase 1; signatures are in
+  `ddc.md` (with the `chipAddress` and `offset` parameters, `Sendable`).
+- Extend `DDCServiceLocator` (basic since phase 1) with fallback matching by `EDID UUID`
+  and the ambiguity rule (`ddc.md`). Returns `[CGDirectDisplayID: any DDCTransport]`.
+  Recomputed on every change of the display set (a `hardware` subscription on `SnapshotHub`).
+- `DDCChannel` — an actor per monitor (`ddc.md`, "Device" section): queue, pauses, retries,
+  write coalescing, cache.
+- `DDCManager` (`@MainActor`): keeps channels keyed by `DisplayIdentity`, reads the
+  capabilities (0x10, 0x12, 0x62, 0x8D) when a monitor connects and publishes
+  `DisplayCapabilities`; pauses the channels while the screens sleep.
 
-### 4.3 Встроенный экран (`Brightness/DisplayServicesBrightness.swift`)
+### 4.3 Built-in display (`Brightness/DisplayServicesBrightness.swift`)
 
-Get/Set через DisplayServices; `CanChangeBrightness` для определения поддержки (подходит
-и для дисплеев Apple).
+Get/Set via DisplayServices; `CanChangeBrightness` to determine support (also fits
+Apple displays).
 
-### 4.4 Программное затемнение (`Brightness/GammaDimmer.swift`)
+### 4.4 Software dimming (`Brightness/GammaDimmer.swift`)
 
-- Яркость `b` (0…1) → таблица гаммы: исходная таблица дисплея
-  (`CGGetDisplayTransferByTable`, считать при первом использовании) × `max(b, 0.15)`
-  (нижняя граница, чтобы экран не стал полностью чёрным). Применение
+- Brightness `b` (0…1) → gamma table: the display's original table
+  (`CGGetDisplayTransferByTable`, read on first use) × `max(b, 0.15)`
+  (a lower bound so the screen does not go fully black). Applied with
   `CGSetDisplayTransferByTable`.
-- При изменении конфигурации и после пробуждения система сбрасывает гамму —
-  применять заново по событию инвентаря.
-- При выходе из приложения: `CGDisplayRestoreColorSyncSettings()`. При падении гамма
-  остаётся до следующей перенастройки — допустимо, но записать в README.
-- Конфликты с Night Shift и f.lux возможны: отметить в README, не бороться.
+- On configuration changes and after wake the system resets gamma —
+  re-apply on an inventory event.
+- On app termination: `CGDisplayRestoreColorSyncSettings()`. If the app crashes, gamma
+  stays until the next reconfiguration — acceptable, but note it in the README.
+- Conflicts with Night Shift and f.lux are possible: note it in the README, do not fight it.
 
-### 4.5 Маршрутизатор (`Brightness/BrightnessRouter.swift`)
+### 4.5 Router (`Brightness/BrightnessRouter.swift`)
 
 ```swift
 @MainActor
@@ -60,61 +60,63 @@ public final class BrightnessRouter {
     public func brightness(of display: DisplayState) async -> Double?
     public func setBrightness(_ value: Double, for display: DisplayState)
     public func setBrightnessForAll(_ value: Double)
-    public func step(_ delta: Double, for display: DisplayState)        // для хоткеев (этап 6)
+    public func step(_ delta: Double, for display: DisplayState)        // for hotkeys (phase 6)
 }
 ```
 
-- Выбор метода: встроенный или Apple → DisplayServices; есть DDC и яркость читается →
-  DDC; иначе → гамма. Переопределение пользователем (`brightnessMethodOverride`).
-- Роутер собирает `DisplayCapabilities` (`core-api.md`) и кладёт их в снимок через
-  `DisplayInventory.updateCapabilities(_:for:)`.
-- Значения нормализованы 0…1; для DDC перевод через `maximum`, прочитанный у монитора.
-- Синхронизация с встроенным (`syncBrightnessWithBuiltin`): опрос встроенного раз в 1 с,
-  при изменении — выставить внешние как `clamp(builtin + offset, 0, 1)`, где `offset` —
-  смещение монитора из `brightnessSyncOffsets`; оно пересчитывается, когда пользователь
-  двигает слайдер внешнего монитора при включённой синхронизации.
+- Method choice: built-in or Apple → DisplayServices; DDC exists and brightness is readable →
+  DDC; otherwise → gamma. User override (`brightnessMethodOverride`).
+- The router collects `DisplayCapabilities` (`core-api.md`) and puts them into the snapshot
+  via `DisplayInventory.updateCapabilities(_:for:)`.
+- Values are normalized to 0…1; for DDC the conversion goes through the `maximum` read from
+  the monitor.
+- Syncing with the built-in (`syncBrightnessWithBuiltin`): poll the built-in once per second,
+  on change — set the external displays to `clamp(builtin + offset, 0, 1)`, where `offset` is
+  the monitor's offset from `brightnessSyncOffsets`; it is recomputed when the user moves an
+  external monitor's slider while sync is enabled.
 
-### 4.6 Громкость и контраст
+### 4.6 Volume and contrast
 
-- `DDCManager.setVolume(_:for:)`, `setMute(_:for:)`, `setContrast(_:for:)` — только если
-  код поддерживается. Значение mute (1 или 2) проверить на LG и записать в `hardware.md`.
+- `DDCManager.setVolume(_:for:)`, `setMute(_:for:)`, `setContrast(_:for:)` — only if the
+  code is supported. Check the mute value (1 or 2) on the LG and record it in `hardware.md`.
 
-### 4.7 Меню
+### 4.7 Menu
 
-- В каждой секции дисплея: слайдер яркости со значком метода (DDC / системная /
-  программная); слайдеры контраста и громкости, если поддерживаются; кнопка mute.
-- Сверху меню: общий слайдер «Все экраны».
-- Слайдер не читает монитор при каждом открытии меню: значения из кэша `DDCChannel`.
+- In each display's section: a brightness slider with a method badge (DDC / system /
+  software); contrast and volume sliders, if supported; a mute button.
+- At the top of the menu: a shared "All displays" slider.
+- The slider does not read the monitor every time the menu opens: values come from the
+  `DDCChannel` cache.
 
-## Тесты
+## Tests
 
-- `DDCPacketTests`: контрольные суммы для известных пакетов, разбор реальных ответов LG
-  из фикстур, неверная контрольная сумма, чужой код VCP, результат «не поддерживается».
-- `DDCChannelTests` с подделкой транспорта: слияние записей (10 быстрых записей → 1–2
-  отправки), повтор при плохом ответе, пауза при сне, порядок команд.
-- `DDCServiceLocatorTests`: сопоставление по пути; по EDID UUID при несовпадении путей;
-  неоднозначность → без сопоставления.
-- `BrightnessRouterTests`: выбор метода, переопределение, перевод в шкалу монитора,
-  синхронизация со смещением.
-- `GammaDimmerTests`: построение таблицы (чистая функция), нижняя граница.
+- `DDCPacketTests`: checksums for known packets, parsing the real LG replies from fixtures,
+  a wrong checksum, a foreign VCP code, a "not supported" result.
+- `DDCChannelTests` with a fake transport: write coalescing (10 fast writes → 1–2
+  sends), retry on a bad reply, pause during sleep, command order.
+- `DDCServiceLocatorTests`: matching by path; by EDID UUID when paths differ;
+  ambiguity → no match.
+- `BrightnessRouterTests`: method choice, override, conversion to the monitor's scale,
+  syncing with an offset.
+- `GammaDimmerTests`: table construction (a pure function), lower bound.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Яркость обоих LG меняется слайдером плавно, без зависаний OSD
-      монитора; значение в меню совпадает с OSD.
-- [ ] **[пользователь]** Яркость встроенного меняется слайдером и совпадает с системной.
-- [ ] **[пользователь]** Если DDC на HDMI не работает (по разведке), этот монитор
-      затемняется программно, значок метода «программная».
-- [ ] **[пользователь]** Громкость и mute работают, если у LG есть динамики/аудиовыход.
-- [ ] Отключение и подключение монитора не оставляет «мёртвых» каналов (лог без ошибок
-      записи в отключённый сервис).
-- [ ] Выход из приложения восстанавливает гамму.
+- [ ] **[user]** The brightness of both LGs changes smoothly with the slider, without the
+      monitor's OSD freezing; the value in the menu matches the OSD.
+- [ ] **[user]** The built-in's brightness changes with the slider and matches the system one.
+- [ ] **[user]** If DDC over HDMI does not work (per the reconnaissance), this monitor
+      dims via software, the method badge is "software".
+- [ ] **[user]** Volume and mute work if the LG has speakers/an audio output.
+- [ ] Disconnecting and connecting a monitor leaves no "dead" channels (no write-to-a
+      disconnected-service errors in the log).
+- [ ] Quitting the app restores gamma.
 
-## Подводные камни
+## Pitfalls
 
-- Нельзя вызывать блокирующие I2C-функции на `MainActor` или в обычном `Task` без
-  собственного исполнителя.
-- Некоторые мониторы отвечают на чтение предыдущим ответом: проверять код VCP в ответе.
-- Не писать DDC во время сна экранов: монитор может проснуться или зависнуть.
-- `CGSetDisplayTransferByTable` для XDR встроенного экрана не использовать (у него
+- Do not call blocking I2C functions on the `MainActor` or in a regular `Task` without
+  its own executor.
+- Some monitors answer a read with the previous reply: check the VCP code in the reply.
+- Do not write DDC while the screens are asleep: the monitor may wake up or hang.
+- Do not use `CGSetDisplayTransferByTable` for an XDR built-in display (it has
   DisplayServices).

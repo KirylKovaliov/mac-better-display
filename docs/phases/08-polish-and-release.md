@@ -1,68 +1,68 @@
-# Этап 8. Шлифовка и выпуск
+# Phase 8. Polish and release
 
-**Цель:** приложением удобно пользоваться каждый день и его можно выложить на GitHub.
+**Goal:** the app is comfortable to use every day and can be published on GitHub.
 
-**Предусловия:** этап 7.
+**Prerequisites:** stage 7.
 
-## Задачи
+## Tasks
 
-### 8.1 Запуск при входе
+### 8.1 Launch at login
 
-`SMAppService.mainApp.register()` / `unregister()`; статус `.requiresApproval` → кнопка,
-открывающая «Объекты входа» (`SMAppService.openSystemSettingsLoginItems()`). Состояние
-переключателя читать из `SMAppService.mainApp.status`, а не хранить отдельно.
+`SMAppService.mainApp.register()` / `unregister()`; status `.requiresApproval` → a button
+opening "Login Items" (`SMAppService.openSystemSettingsLoginItems()`). Read the toggle's
+state from `SMAppService.mainApp.status` rather than storing it separately.
 
-`SMAppService.mainApp` регистрирует приложение по текущему пути. Сборка из DerivedData
-для этого не годится: `scripts/install.sh` копирует Release-сборку в
-`/Applications/MacBetterDisplay.app`, и переключатель запуска при входе доступен только
-при запуске оттуда (иначе — подсказка в настройках).
+`SMAppService.mainApp` registers the app by its current path. A build from DerivedData
+will not do for this: `scripts/install.sh` copies the Release build to
+`/Applications/MacBetterDisplay.app`, and the launch-at-login toggle is available only
+when launched from there (otherwise — a hint in settings).
 
-### 8.2 Онбординг
+### 8.2 Onboarding
 
-Первый запуск: короткое окно — что умеет приложение, какие разрешения нужны и зачем
-(Accessibility — только для медиаклавиш; уведомления — для сообщений об ошибках
-применения профиля), предложение сохранить текущее состояние как первый профиль.
+First launch: a short window — what the app can do, which permissions are needed and why
+(Accessibility — only for media keys; notifications — for messages about profile application
+errors), and an offer to save the current state as the first profile.
 
-### 8.3 Иконки
+### 8.3 Icons
 
-- Иконка приложения (`AppIcon`, все размеры).
-- Значок в строке меню: SF Symbol `display.2` или свой шаблонный (`isTemplate`), меняется,
-  если встроенный выключен (`display` с перечёркиванием) — по желанию.
+- App icon (`AppIcon`, all sizes).
+- Menu bar icon: SF Symbol `display.2` or a custom template image (`isTemplate`); it changes
+  when the built-in display is off (`display` with a slash) — optional.
 
-### 8.4 Диагностика
+### 8.4 Diagnostics
 
-«Экспорт диагностики» сохраняет ZIP или JSON: версия приложения и macOS, снимок
-дисплеев **без серийных номеров**, доступность приватных символов, сопоставление
-DDC-сервисов, возможности DDC, последние 2 часа логов подсистемы через
+"Export Diagnostics" saves a ZIP or JSON: app and macOS version, a snapshot of the
+displays **without serial numbers**, availability of the private symbols, DDC service
+mapping, DDC capabilities, the last 2 hours of subsystem logs via
 `OSLogStore(scope: .currentProcessIdentifier)`.
 
-### 8.5 Надёжность
+### 8.5 Reliability
 
-- Аудит всех путей, где приложение может завершиться с выключенным экраном или затемнённой
-  гаммой: `applicationWillTerminate` восстанавливает гамму и (при `reenableOnQuit`)
-  включает отключённые дисплеи — правило 7 в `PLAN.md`, задача 3.6. При падении остаётся
-  восстановление при следующем запуске.
-- Проверка утечек `io_object_t` (Instruments или подсчёт в отладочной сборке).
-- Поведение при отсутствии каждого приватного символа (подмена загрузчика в тестах).
+- Audit of every path where the app could quit with a display turned off or a darkened
+  gamma: `applicationWillTerminate` restores the gamma and (with `reenableOnQuit`)
+  turns the disabled displays back on — rule 7 in `PLAN.md`, task 3.6. After a crash, recovery
+  at the next launch remains available.
+- Checking for `io_object_t` leaks (Instruments or a counter in a debug build).
+- Behavior when each private symbol is missing (a stubbed loader in tests).
 
-### 8.6 Документация и выпуск
+### 8.6 Documentation and release
 
-- `README.md`: возможности со скриншотами, требования, сборка, известные ограничения
-  (DDC через доки и DisplayLink, Night Shift и гамма, приватные API), благодарности.
+- `README.md`: features with screenshots, requirements, building, known limitations
+  (DDC over docks and DisplayLink, Night Shift and gamma, private APIs), acknowledgments.
 - `CHANGELOG.md`.
-- `scripts/release.sh`: Release-сборка, ZIP `.app` с версией в имени. Нотаризации нет.
-  В README объяснить запуск: на macOS 15+ «правый клик → Открыть» больше не обходит
-  Gatekeeper; нужно попытаться открыть, затем «Системные настройки → Конфиденциальность и
-  безопасность → Всё равно открыть». Либо собирать самому (рекомендуемый путь).
-- GitHub Actions (`.github/workflows/ci.yml`): на `macos-latest` — `brew install xcodegen`,
-  `xcodegen generate`, `xcodebuild build` без подписи (`CODE_SIGNING_ALLOWED=NO`),
-  `swift test --package-path Packages/DisplayCore`. Если на раннере нет Xcode с SDK
-  macOS 15+, выбрать версию через `sudo xcode-select` в CI (там это допустимо).
-  Железо в CI не тестируется.
+- `scripts/release.sh`: Release build, a ZIP of the `.app` with the version in its name. No notarization.
+  In the README, explain launching: on macOS 15+ "right click → Open" no longer bypasses
+  Gatekeeper; you need to try opening it, then "System Settings → Privacy & Security → Open Anyway". Or build it
+  yourself (the recommended path).
+- GitHub Actions (`.github/workflows/ci.yml`): on `macos-latest` — `brew install xcodegen`,
+  `xcodegen generate`, `xcodebuild build` without signing (`CODE_SIGNING_ALLOWED=NO`),
+  `swift test --package-path Packages/DisplayCore`. If the runner has no Xcode with the
+  macOS 15+ SDK, select the version via `sudo xcode-select` in CI (that is acceptable there).
+  Hardware is not tested in CI.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Приложение стартует при входе в систему.
-- [ ] CI зелёный на чистом клоне.
-- [ ] README позволяет собрать проект с нуля без чтения истории.
-- [ ] Экспорт диагностики не содержит серийных номеров (тест на сериализатор).
+- [ ] **[user]** The app starts at login.
+- [ ] CI is green on a clean clone.
+- [ ] The README allows building the project from scratch without reading the history.
+- [ ] The diagnostics export contains no serial numbers (a test on the serializer).

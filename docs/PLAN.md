@@ -1,196 +1,205 @@
-# MacBetterDisplay: план разработки
+# MacBetterDisplay: development plan
 
-Утилита для строки меню macOS, которая управляет несколькими мониторами: режимы, раскладка,
-профили с автоприменением, выключение встроенного экрана, яркость и громкость по DDC/CI,
-глобальные горячие клавиши. Хобби-проект, но цель — инструмент для ежедневной работы,
-который заменяет нужную часть BetterDisplay.
+A macOS menu bar utility that manages multiple monitors: modes, arrangement,
+profiles with auto-applying, turning off the built-in display, DDC/CI brightness and
+volume, global hotkeys. A hobby project, but the goal is a tool for daily work
+that replaces the part of BetterDisplay you actually need.
 
-Этот документ — точка входа. Он рассчитан на то, что работу продолжит другой агент или
-человек без доступа к истории обсуждения. Правила работы в репозитории: [`CLAUDE.md`](../CLAUDE.md).
+This document is the entry point. It assumes the work will be continued by another
+agent or person without access to the discussion history. Repository rules:
+[`CLAUDE.md`](../CLAUDE.md).
 
-## Как читать план
+## How to read the plan
 
-1. Этот файл: цели, принятые решения, архитектура, порядок этапов.
-2. Справочники в [`docs/reference/`](reference/):
-   - [`hardware.md`](reference/hardware.md) — факты о машине разработчика, проверенные на ней;
-   - [`private-apis.md`](reference/private-apis.md) — приватные и недокументированные API:
-     сигнатуры, загрузка, проверенное наличие символов;
-   - [`ddc.md`](reference/ddc.md) — протокол DDC/CI, пакеты, коды VCP, сопоставление сервисов
-     с дисплеями;
-   - [`data-model.md`](reference/data-model.md) — идентичность дисплея, снимок состояния,
-     профили и правила, формат JSON, ключи настроек;
-   - [`core-api.md`](reference/core-api.md) — внутренние протоколы и типы DisplayCore
-     (системные швы, раздача снимков, подтверждение, применение, питание, геометрия).
-3. Этапы в [`docs/phases/`](phases/), строго по порядку. В каждом: цель, предусловия,
-   задачи с файлами, критерии приёмки, тесты, подводные камни.
+1. This file: goals, decisions made, architecture, phase order.
+2. Reference guides in [`docs/reference/`](reference/):
+   - [`hardware.md`](reference/hardware.md) — facts about the developer's machine, verified on it;
+   - [`private-apis.md`](reference/private-apis.md) — private and undocumented APIs:
+     signatures, loading, verified symbol presence;
+   - [`ddc.md`](reference/ddc.md) — the DDC/CI protocol, packets, VCP codes, matching
+     services to displays;
+   - [`data-model.md`](reference/data-model.md) — display identity, state snapshot,
+     profiles and rules, JSON format, settings keys;
+   - [`core-api.md`](reference/core-api.md) — DisplayCore internal protocols and types
+     (system seams, snapshot dispatch, confirmation, applying, power, geometry).
+3. Phases in [`docs/phases/`](phases/), strictly in order. Each one contains: goal,
+   prerequisites, tasks with files, acceptance criteria, tests, pitfalls.
 
-## Принятые решения
+## Decisions
 
-| Вопрос | Решение |
+| Question | Decision |
 |---|---|
-| Платформа | Apple Silicon, разработка на M5 Pro. Intel не поддерживаем (DDC через IOI2C не делаем) |
-| Минимальная macOS | 15.0 |
-| Язык и UI | Swift 6 (strict concurrency), SwiftUI, `MenuBarExtra` + окно `Settings` |
-| Язык интерфейса | String Catalog: английский (язык разработки) и русский. Код и комментарии на английском, `docs/` на русском |
-| Проект | XcodeGen: `project.yml` в репозитории, `.xcodeproj` генерируется и не коммитится |
-| Логика | Локальный Swift package `Packages/DisplayCore`, покрыт тестами (Swift Testing) |
-| Зависимости | Только [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) (MIT) |
-| Песочница, App Store | Нет. Подпись локальная: Personal Team, при её отсутствии ad-hoc |
-| Публикация | Публичный репозиторий GitHub, лицензия MIT. Заимствованный MIT-код (MonitorControl, m1ddc) — с указанием авторства в `THIRD_PARTY_NOTICES.md` |
-| Выключение встроенного экрана | Основной путь: приватный `CGSConfigureDisplayEnabled` (SkyLight) — **подтверждён на железе 2026-12-22** (спайки этапа 3, `hardware.md`). Запасной: зеркалирование на внешний + яркость 0 |
-| DDC | `IOAVService` (недокументированный, экспортируется из IOKit), сервисы `DCPAVServiceProxy` с `Location = External` |
-| Яркость встроенного экрана | Приватный DisplayServices |
-| Яркость без DDC (доки, DisplayLink) | Программное затемнение через гамму |
-| Профили | Ручные (меню, хоткей) и автоматические по набору дисплеев; включают раскладку, режимы, зеркалирование, вкл/выкл экранов, яркость, контраст, громкость |
-| Триггеры | Набор дисплеев, крышка открыта/закрыта, питание от сети/батареи, пробуждение |
-| Горячие клавиши | Профили, яркость и громкость (плюс перехват медиаклавиш), вкл/выкл встроенного экрана, аварийный сброс, смена входа |
-| Смена входа | Низкий приоритет: последний этап |
-| CLI | Не делаем. Есть только отладочная утилита `mbd-probe` для разработки |
-| DDC через HDMI | Проверено на этапе 1 (2026-12-22): работает — чтение и запись на LG HDR 4K через HDMI-порт → этап 4 по плану, гамма остаётся запасным путём только для доков/DisplayLink |
+| Platform | Apple Silicon, developing on M5 Pro. No Intel support (we don't do DDC via IOI2C) |
+| Minimum macOS | 15.0 |
+| Language and UI | Swift 6 (strict concurrency), SwiftUI, `MenuBarExtra` + `Settings` window |
+| UI languages | String Catalog: English (development language) and Russian. Code, comments and `docs/` in English |
+| Project | XcodeGen: `project.yml` in the repository, `.xcodeproj` is generated and not committed |
+| Logic | Local Swift package `Packages/DisplayCore`, covered by tests (Swift Testing) |
+| Dependencies | Only [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) (MIT) |
+| Sandbox, App Store | No. Local signing: Personal Team, ad-hoc if unavailable |
+| Publishing | Public GitHub repository, MIT license. Borrowed MIT code (MonitorControl, m1ddc) — with attribution in `THIRD_PARTY_NOTICES.md` |
+| Turning off the built-in display | Primary path: private `CGSConfigureDisplayEnabled` (SkyLight) — **confirmed on hardware 2026-12-22** (phase 3 spikes, `hardware.md`). Fallback: mirroring onto an external display + brightness 0 |
+| DDC | `IOAVService` (undocumented, exported from IOKit), `DCPAVServiceProxy` services with `Location = External` |
+| Built-in display brightness | Private DisplayServices |
+| Brightness without DDC (docks, DisplayLink) | Software dimming via gamma |
+| Profiles | Manual (menu, hotkey) and automatic by display set; include arrangement, modes, mirroring, display on/off, brightness, contrast, volume |
+| Triggers | Display set, lid open/closed, power from wall/battery, wake |
+| Hotkeys | Profiles, brightness and volume (plus media key interception), built-in display on/off, emergency reset, input switching |
+| Input switching | Low priority: last phase |
+| CLI | Not doing it. Only the `mbd-probe` debug utility for development |
+| DDC over HDMI | Verified in phase 1 (2026-12-22): works — read and write on LG HDR 4K via the HDMI port → phase 4 as planned, gamma remains a fallback path only for docks/DisplayLink |
 
-### Вне рамок
+### Out of scope
 
-Виртуальные экраны, гибкий HiDPI, XDR/HDR-апскейл, PiP и стриминг, подмена EDID, поворот
-экрана, DisplayLink как отдельная функция (поддерживаем только программное затемнение), Intel.
+Virtual displays, flexible HiDPI, XDR/HDR upscaling, PiP and streaming, EDID spoofing,
+screen rotation, DisplayLink as a standalone feature (only software dimming is
+supported), Intel.
 
-## Архитектура
+## Architecture
 
 ```
 mac-better-display/
-├── project.yml                  описание Xcode-проекта для XcodeGen
+├── project.yml                  Xcode project description for XcodeGen
 ├── Config/
-│   ├── Base.xcconfig            общие настройки сборки (коммитится)
-│   └── Local.xcconfig           DEVELOPMENT_TEAM, BUNDLE_ID_PREFIX (в .gitignore)
-├── App/                         приложение (тонкий слой UI)
+│   ├── Base.xcconfig            common build settings (committed)
+│   └── Local.xcconfig           DEVELOPMENT_TEAM, BUNDLE_ID_PREFIX (in .gitignore)
+├── App/                         the application (thin UI layer)
 │   ├── Sources/
 │   │   ├── MacBetterDisplayApp.swift
-│   │   ├── AppModel.swift       @MainActor @Observable: состояние и связка сервисов
-│   │   ├── MenuBar/             содержимое MenuBarExtra
-│   │   ├── Settings/            окно настроек: вкладки
-│   │   ├── HUD/                 панель «Оставить изменения?», OSD яркости и громкости
-│   │   └── Hotkeys/             KeyboardShortcuts, перехват медиаклавиш
+│   │   ├── AppModel.swift       @MainActor @Observable: state and service wiring
+│   │   ├── MenuBar/             MenuBarExtra content
+│   │   ├── Settings/            settings window: tabs
+│   │   ├── HUD/                 "Keep changes?" panel, brightness and volume OSD
+│   │   └── Hotkeys/             KeyboardShortcuts, media key interception
 │   ├── Resources/Assets.xcassets
 │   └── MacBetterDisplay.entitlements
-├── Packages/DisplayCore/        вся логика, без SwiftUI
+├── Packages/DisplayCore/        all the logic, no SwiftUI
 │   ├── Package.swift
 │   ├── Sources/
 │   │   ├── DisplayCore/
-│   │   │   ├── Support/         логирование, dlsym-загрузчик, ошибки
+│   │   │   ├── Support/         logging, dlsym loader, errors
 │   │   │   ├── Inventory/       DisplayIdentity, SystemSnapshot, DisplayInventory, IORegistry
 │   │   │   ├── Modes/           ModeCatalog, ModeController
 │   │   │   ├── Arrangement/     ArrangementMath, ConfigurationTransaction
-│   │   │   ├── Power/           PowerController: SkyLight и запасной путь
-│   │   │   ├── DDC/             DDCPacket, DDCTransport, DDCChannel, сопоставление сервисов
-│   │   │   ├── Brightness/      BrightnessRouter: DDC, DisplayServices, гамма
+│   │   │   ├── Power/           PowerController: SkyLight and the fallback path
+│   │   │   ├── DDC/             DDCPacket, DDCTransport, DDCChannel, service matching
+│   │   │   ├── Brightness/      BrightnessRouter: DDC, DisplayServices, gamma
 │   │   │   ├── Profiles/        Profile, ProfileStore, DisplayMatcher, ProfilePlanner, ProfileApplier
-│   │   │   └── Triggers/        источники событий, TriggerEngine
-│   │   └── mbd-probe/           отладочная утилита командной строки
-│   └── Tests/DisplayCoreTests/  юнит-тесты и фикстуры
+│   │   │   └── Triggers/        event sources, TriggerEngine
+│   │   └── mbd-probe/           command line debug utility
+│   └── Tests/DisplayCoreTests/  unit tests and fixtures
 ├── scripts/                     env.sh, generate.sh, build.sh, run.sh, test.sh
 └── docs/
 ```
 
-### Слои и зависимости
+### Layers and dependencies
 
-- `DisplayCore` ничего не знает об UI. Публичные типы модели — значения (`struct`, `enum`),
-  `Sendable`.
-- Всё, что трогает систему, спрятано за протоколами, чтобы логику можно было тестировать
-  с подделками:
-  - `DisplaySystem`: снимок состояния и применение транзакции конфигурации (CoreGraphics);
-  - `PowerControlling`: вкл/выкл дисплея;
-  - `DDCTransport`: сырые I2C-чтение и запись;
-  - `BrightnessControlling`: нормализованная яркость 0…1 для дисплея;
-  - `EventSource`: события крышки, питания, пробуждения, конфигурации.
-- Чистые компоненты без побочных эффектов, которые обязаны быть покрыты тестами:
+- `DisplayCore` knows nothing about the UI. Public model types are values
+  (`struct`, `enum`), `Sendable`.
+- Everything that touches the system is hidden behind protocols so the logic can be
+  tested with fakes:
+  - `DisplaySystem`: state snapshot and applying a configuration transaction (CoreGraphics);
+  - `PowerControlling`: display on/off;
+  - `DDCTransport`: raw I2C read and write;
+  - `BrightnessControlling`: normalized brightness 0…1 for a display;
+  - `EventSource`: lid, power, wake, configuration events.
+- Pure side-effect-free components that must be covered by tests:
   `ModeCatalog`, `ArrangementMath`, `DisplayMatcher`, `ProfilePlanner`, `DDCPacket`,
-  `EDIDUUID`, `TriggerEngine`, `ProfileStore` (кодирование и миграции), `MediaKeyDecoder`.
-- `App` держит один `AppModel` (`@MainActor @Observable`), который создаёт сервисы
-  DisplayCore, подписывается на их события и отдаёт состояние во вьюхи.
+  `EDIDUUID`, `TriggerEngine`, `ProfileStore` (encoding and migrations), `MediaKeyDecoder`.
+- `App` holds a single `AppModel` (`@MainActor @Observable`) which creates the
+  DisplayCore services, subscribes to their events and hands state to the views.
 
-### Параллелизм
+### Concurrency
 
-- CoreGraphics-конфигурация, IORegistry, обратные вызовы перенастройки: `@MainActor`.
-- DDC: отдельный `actor DDCChannel` на каждый монитор с собственным последовательным
-  исполнителем на `DispatchSerialQueue`, потому что I2C-вызовы блокирующие и с паузами.
-  Блокировать кооперативный пул Swift concurrency нельзя (см. `ddc.md`).
-- Обратные вызовы C (`CGDisplayRegisterReconfigurationCallback`, IOKit, IOPS) не захватывают
-  контекст: передаём `Unmanaged` указатель в `userInfo` и переходим на `MainActor`.
+- CoreGraphics configuration, IORegistry, reconfiguration callbacks: `@MainActor`.
+- DDC: a separate `actor DDCChannel` per monitor with its own serial executor on a
+  `DispatchSerialQueue`, because I2C calls are blocking and involve pauses. Blocking
+  the Swift concurrency cooperative pool is not allowed (see `ddc.md`).
+- C callbacks (`CGDisplayRegisterReconfigurationCallback`, IOKit, IOPS) capture no
+  context: pass an `Unmanaged` pointer via `userInfo` and hop over to `MainActor`.
 
-### Безопасность конфигурации (сквозные требования)
+### Configuration safety (cross-cutting requirements)
 
-1. Никогда не оставлять ноль включённых дисплеев. Любая операция, после которой включённых
-   дисплеев не останется, отклоняется до вызова системы.
-2. Если отключён встроенный экран и пропал последний внешний, встроенный включается
-   немедленно, независимо от профилей и правил.
-3. Любое ручное изменение (меню, хоткей, окно настроек), которое меняет режим или выключает
-   дисплей, требует подтверждения в течение 15 секунд, иначе откат. Автоприменение и
-   правила подтверждения не требуют. Решает `ApplyCoordinator` (`core-api.md`).
-4. До подтверждения режим применяется с `.forSession`; `.permanently` — только после
-   «Оставить». Падение приложения во время ожидания не сохраняет неподходящий режим.
-5. Аварийный сброс (меню, хоткей, запуск с зажатой Option) включает все отключённые нами
-   дисплеи и возвращает рабочие режимы.
-6. Отключение экрана делается с `CGConfigureOption.forSession`: выход из системы или
-   перезагрузка всегда возвращает экран.
-7. При обычном завершении приложение включает отключённые им дисплеи (настройка
-   `reenableOnQuit`, по умолчанию вкл): без запущенного сторожа выдернутые внешние мониторы
-   оставили бы пользователя без экрана. Поведение системы в этом случае проверяется на
-   этапе 1.
-8. Отсутствие приватного символа отключает функцию, приложение не падает.
+1. Never leave zero displays turned on. Any operation after which no displays would
+   remain on is rejected before the system call.
+2. If the built-in display is off and the last external display is gone, the built-in
+   one turns on immediately, regardless of profiles and rules.
+3. Any manual change (menu, hotkey, settings window) that changes a mode or turns a
+   display off requires confirmation within 15 seconds, otherwise it reverts.
+   Auto-applying and rules do not require confirmation. Handled by
+   `ApplyCoordinator` (`core-api.md`).
+4. Before confirmation the mode is applied with `.forSession`; `.permanently` — only
+   after "Keep". The app crashing while waiting does not persist a wrong mode.
+5. Emergency reset (menu, hotkey, launching with Option held) turns on all displays we
+   turned off and restores working modes.
+6. Turning a display off is done with `CGConfigureOption.forSession`: logging out or
+   rebooting always brings the display back.
+7. On normal termination the app turns back on the displays it turned off (`reenableOnQuit`
+   setting, on by default): without a running watchdog, unplugged external monitors
+   would leave the user without a screen. The system's behavior in this case is
+   verified in phase 1.
+8. A missing private symbol disables the feature, the app does not crash.
 
-## Этапы
+## Phases
 
-| № | Этап | Результат | Зависит от |
+| № | Phase | Result | Depends on |
 |---|---|---|---|
-| 0 | [Каркас](phases/00-setup.md) | Собирается пустое приложение в строке меню, тесты пакета запускаются | — |
-| 1 | [Инвентарь и разведка](phases/01-inventory-and-spikes.md) | Список дисплеев в меню; базовые обёртки DDC, SkyLight, DisplayServices; `mbd-probe` подтвердил их на реальном железе | 0 |
-| 2 | [Режимы](phases/02-modes.md) | Смена разрешения и частоты; общий механизм подтверждения `PendingChange`; базовая `ArrangementMath` | 1 |
-| 3 | [Встроенный экран](phases/03-builtin-power.md) | Вкл/выкл встроенного экрана с защитами и аварийным сбросом | 1, 2 |
-| 4 | [DDC и яркость](phases/04-ddc-and-brightness.md) | Слайдеры яркости, контраста, громкости для всех экранов | 1 |
-| 5 | [Профили и триггеры](phases/05-profiles-and-triggers.md) | Сохранение, ручное и автоматическое применение профилей, правила по событиям | 2, 3, 4 |
-| 6 | [Горячие клавиши](phases/06-hotkeys.md) | Глобальные хоткеи, медиаклавиши для внешних мониторов, OSD | 4, 5 |
-| 7 | [Окно настроек](phases/07-settings-window.md) | Визуальная раскладка, редакторы профилей, правил и хоткеев | 5, 6 |
-| 8 | [Шлифовка и выпуск](phases/08-polish-and-release.md) | Запуск при входе, онбординг разрешений, диагностика, README, CI | 7 |
-| 9 | [Смена входа](phases/09-input-switching.md) | Переключение входа LG, с хоткеем (низкий приоритет) | 4, 6 |
+| 0 | [Skeleton](phases/00-setup.md) | An empty menu bar app builds, package tests run | — |
+| 1 | [Inventory and reconnaissance](phases/01-inventory-and-spikes.md) | Display list in the menu; basic DDC, SkyLight, DisplayServices wrappers; `mbd-probe` verified them on real hardware | 0 |
+| 2 | [Modes](phases/02-modes.md) | Resolution and refresh rate switching; the shared `PendingChange` confirmation mechanism; basic `ArrangementMath` | 1 |
+| 3 | [Built-in display](phases/03-builtin-power.md) | Built-in display on/off with guards and emergency reset | 1, 2 |
+| 4 | [DDC and brightness](phases/04-ddc-and-brightness.md) | Brightness, contrast and volume sliders for all displays | 1 |
+| 5 | [Profiles and triggers](phases/05-profiles-and-triggers.md) | Saving, manual and automatic profile applying, event-driven rules | 2, 3, 4 |
+| 6 | [Hotkeys](phases/06-hotkeys.md) | Global hotkeys, media keys for external monitors, OSD | 4, 5 |
+| 7 | [Settings window](phases/07-settings-window.md) | Visual arrangement, editors for profiles, rules and hotkeys | 5, 6 |
+| 8 | [Polish and release](phases/08-polish-and-release.md) | Launch at login, permission onboarding, diagnostics, README, CI | 7 |
+| 9 | [Input switching](phases/09-input-switching.md) | LG input switching, with a hotkey (low priority) | 4, 6 |
 
-Этапы 2 и 4 независимы и могут идти параллельно (папки `Modes/` + `Arrangement/` против
-`DDC/` + `Brightness/`; общие только `AppModel` и меню). Этап 3 идёт после 2: ему нужны
-`PendingChange`, `ModeController` (для аварийного сброса) и `ArrangementMath.makeMain`.
-Обёртка DisplayServices для яркости встроенного создаётся на этапе 1 и нужна этапу 3
-для запасного пути.
+Phases 2 and 4 are independent and can proceed in parallel (the `Modes/` +
+`Arrangement/` folders versus `DDC/` + `Brightness/`; only `AppModel` and the menu are
+shared). Phase 3 comes after 2: it needs `PendingChange`, `ModeController` (for the
+emergency reset) and `ArrangementMath.makeMain`. The DisplayServices wrapper for
+built-in brightness is created in phase 1 and is needed by phase 3 for the fallback
+path.
 
-## Процесс
+## Process
 
-- Один этап — одна ветка `phase-N-<slug>` и один PR. Внутри этапа коммиты по задачам.
-- Этап считается законченным, когда выполнены все критерии приёмки, тесты пакета зелёные,
-  приложение собирается скриптом, а пункты, помеченные **[пользователь]**, подтвердил
-  человек: агент не видит мониторы и не может оценить, погас ли экран.
-- Всё, что узнали о железе или API в процессе (особенно на этапе 1), записывается
-  в `docs/reference/hardware.md` или `private-apis.md`. План обновляется, если решение
-  поменялось: таблица решений выше — источник правды.
-- Отладочные эксперименты, способные отключить экран, агент запускает только после
-  предупреждения пользователя и только с автооткатом.
+- One phase — one `phase-N-<slug>` branch and one PR. Within a phase, commits per task.
+- A phase is considered done when all acceptance criteria are met, the package tests
+  are green, the app builds with the script, and a human has confirmed the items
+  marked **[user]**: the agent cannot see the monitors and cannot tell whether the
+  screen went black.
+- Everything learned about the hardware or the APIs along the way (especially in
+  phase 1) is written down in `docs/reference/hardware.md` or `private-apis.md`. The
+  plan is updated if a decision changed: the decisions table above is the source of
+  truth.
+- Debug experiments that could turn a screen off are run by the agent only after
+  warning the user and only with an automatic revert.
 
-## Отложенные задачи
+## Deferred tasks
 
-- **Спайк медиаклавиш (этап 1, п. 1.6.8)** — отложен 2026-12-22 по решению пользователя:
-  на macOS 26+ приложение появляется в списке Accessibility только после собственного
-  диалога-запроса, а из-под `opencode-pty` запрос не показывается и процесс в список не
-  попадает. Выполнить перед этапом 6: запустить `mbd-probe keys` из обычного окна
-  терминала, одобрить диалог (при необходимости `tccutil reset Accessibility
-  com.googlecode.iterm2`), снять коды `NX_SYSDEFINED`.
-- **Спайки отключения экранов (этап 1, п. 1.6.4–1.6.6)** — ✅ выполнены в начале этапа 3
-  (2026-12-22, с пользователем, с `--revert-after`): SkyLight работает и в зеркале, и для
-  главного; отключённый исчезает из online-списка; сон не возвращает; macOS сама встроенный
-  **не включает** — `reenableOnQuit` остаётся по умолчанию вкл. Подробности — `hardware.md`.
+- **Media keys spike (phase 1, item 1.6.8)** — deferred on 2026-12-22 by the user's
+  decision: on macOS 26+ an app appears in the Accessibility list only after its own
+  request dialog, and under `opencode-pty` the dialog is not shown and the process
+  does not end up in the list. Perform before phase 6: run `mbd-probe keys` from a
+  regular terminal window, approve the dialog (if necessary
+  `tccutil reset Accessibility com.googlecode.iterm2`), capture the `NX_SYSDEFINED`
+  codes.
+- **Display-disconnect spikes (phase 1, items 1.6.4–1.6.6)** — ✅ completed at the
+  start of phase 3 (2026-12-22, with the user, with `--revert-after`): SkyLight works
+  both in mirroring and for the main display; a disconnected one disappears from the
+  online list; sleep does not bring it back; macOS itself **does not** turn the
+  built-in display back on — `reenableOnQuit` stays on by default. Details —
+  `hardware.md`.
 
-## Риски
+## Risks
 
-| Риск | Вероятность | Что делаем |
+| Risk | Likelihood | What we do |
 |---|---|---|
-| DDC не работает через встроенный HDMI | ~~Средняя~~ **Снята 2026-12-22**: проверено на этапе 1 — чтение и запись работают | Для доков/DisplayLink остаётся гамма |
-| `CGSConfigureDisplayEnabled` ведёт себя иначе на macOS 27 (не включает обратно, ломает зеркалирование) | ~~Средняя~~ **Снята 2026-12-22**: спайки этапа 3 — выключает/включает корректно, зеркало и режим восстанавливаются сами (см. `hardware.md`) | Наблюдать при сменах версии macOS |
-| Обновление macOS удаляет приватный символ | Низкая в рамках версии, средняя между версиями | Загрузка через `dlsym`, функция скрывается, запасные пути |
-| macOS сам восстанавливает сохранённую раскладку и перебивает автоприменение профиля | Высокая | Задержка 1,5 с после события, проверка результата, одна повторная попытка |
-| Монитор зависает от частых DDC-команд | Средняя | Очередь на монитор, слияние записей, паузы, повторы |
-| Разрешение Accessibility сбрасывается после каждой сборки | Высокая при ad-hoc подписи | Подпись Personal Team |
-| Два одинаковых монитора без серийных номеров | Низкая сейчас (у LG разные ProductID и есть серийники) | Сопоставление по порту как последний критерий, см. `data-model.md` |
+| DDC does not work over the built-in HDMI | ~~Medium~~ **Cleared 2026-12-22**: verified in phase 1 — read and write work | Gamma remains for docks/DisplayLink |
+| `CGSConfigureDisplayEnabled` behaves differently on macOS 27 (does not turn displays back on, breaks mirroring) | ~~Medium~~ **Cleared 2026-12-22**: phase 3 spikes — turns off/on correctly, mirroring and the mode restore themselves (see `hardware.md`) | Watch closely on macOS version changes |
+| A macOS update removes a private symbol | Low within a version, medium between versions | Loading via `dlsym`, the feature is hidden, fallback paths |
+| macOS restores the saved arrangement itself and overrides profile auto-applying | High | 1.5 s delay after the event, verify the result, one retry |
+| A monitor hangs from frequent DDC commands | Medium | Per-monitor queue, write coalescing, pauses, retries |
+| Accessibility permission resets after every build | High with ad-hoc signing | Personal Team signing |
+| Two identical monitors without serial numbers | Low right now (the LGs have different ProductIDs and have serial numbers) | Matching by port as the last criterion, see `data-model.md` |

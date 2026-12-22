@@ -1,17 +1,17 @@
-# Этап 6. Горячие клавиши и медиаклавиши
+# Phase 6. Hotkeys and media keys
 
-**Цель:** глобальные сочетания для профилей, яркости и громкости, встроенного экрана и
-аварийного сброса; перехват физических клавиш яркости и громкости для внешних мониторов;
-собственный OSD.
+**Goal:** global shortcuts for profiles, brightness and volume, the built-in display, and
+emergency reset; intercepting the physical brightness and volume keys for external monitors;
+a custom OSD.
 
-**Предусловия:** этапы 4 и 5. Пункт разведки 8 этапа 1 в `hardware.md`.
+**Prerequisites:** stages 4 and 5. Recon item 8 of stage 1 in `hardware.md`.
 
-## Задачи
+## Tasks
 
 ### 6.1 KeyboardShortcuts
 
-- Подключить пакет к таргету приложения в `project.yml`, закрепить точную последнюю версию
-  2.x (`exactVersion`). Добавить в `THIRD_PARTY_NOTICES.md` (MIT).
+- Add the package to the app target in `project.yml`, pin the exact latest 2.x
+  version (`exactVersion`). Add it to `THIRD_PARTY_NOTICES.md` (MIT).
 - `App/Sources/Hotkeys/HotkeyNames.swift`:
 
 ```swift
@@ -24,94 +24,94 @@ extension KeyboardShortcuts.Name {
     static let toggleBuiltin   = Self("toggleBuiltin")
     static let emergencyReset  = Self("emergencyReset")
     static func profile(_ id: UUID) -> Self { Self("profile.\(id.uuidString)") }
-    // этап 9: static func input(_ displayKey: String, _ input: String) -> Self
+    // stage 9: static func input(_ displayKey: String, _ input: String) -> Self
 }
 ```
 
-- Сочетаний по умолчанию нет, кроме аварийного сброса: ⌃⌥⌘R (предложить, пользователь
-  может изменить).
-- `HotkeyController` (`@MainActor`) регистрирует `KeyboardShortcuts.onKeyDown`/`onKeyUp`
-  и вызывает действия `AppModel`. При удалении профиля — `KeyboardShortcuts.reset(.profile(id))`.
-- Автоповтор для яркости и громкости: глобальные хоткеи (Carbon) не повторяются при
-  удержании. На `onKeyDown` — один шаг и запуск таймера (задержка 400 мс, затем шаг каждые
-  80 мс), на `onKeyUp` — остановка таймера. Проверить поведение пакета на этапе: если он
-  уже даёт повтор, таймер не нужен.
+- There are no default shortcuts, except emergency reset: ⌃⌥⌘R (a suggestion; the user
+  can change it).
+- `HotkeyController` (`@MainActor`) registers `KeyboardShortcuts.onKeyDown`/`onKeyUp`
+  and calls `AppModel` actions. When a profile is deleted — `KeyboardShortcuts.reset(.profile(id))`.
+- Auto-repeat for brightness and volume: global hotkeys (Carbon) do not repeat while
+  held. On `onKeyDown` — one step and start a timer (400 ms delay, then a step every
+  80 ms); on `onKeyUp` — stop the timer. Check the package's behavior during the stage: if it
+  already provides repeat, no timer is needed.
 
-### 6.2 Цель действия
+### 6.2 Action target
 
-Настройка `hotkeyTarget`: «экран под курсором» (по умолчанию) или «все экраны».
-Экран под курсором: `NSEvent.mouseLocation` → `NSScreen` → `NSScreenNumber` →
+The `hotkeyTarget` setting: "display under the cursor" (the default) or "all displays".
+Display under the cursor: `NSEvent.mouseLocation` → `NSScreen` → `NSScreenNumber` →
 `CGDirectDisplayID`.
 
-Шаг яркости и громкости `brightnessStep` (1/16). Мелкий шаг 1/64 с ⇧⌥ — только для
-перехваченных медиаклавиш (как в macOS); у записанных сочетаний модификаторы — часть
-сочетания, мелкого шага нет.
+The brightness and volume step `brightnessStep` (1/16). A fine step of 1/64 with ⇧⌥ — only for
+intercepted media keys (as in macOS); for recorded shortcuts the modifiers are part of the
+combination, there is no fine step.
 
-### 6.3 Перехват медиаклавиш (`App/Sources/Hotkeys/MediaKeyTap.swift`)
+### 6.3 Media key interception (`App/Sources/Hotkeys/MediaKeyTap.swift`)
 
-- Включается настройкой `interceptMediaKeys` (по умолчанию выкл), требует Accessibility:
-  `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; пока разрешения нет —
-  объяснение в настройках и кнопка открыть
+- Enabled by the `interceptMediaKeys` setting (off by default), requires Accessibility:
+  `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; while there is no permission —
+  an explanation in settings and a button that opens
   `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`.
 - `CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-  eventsOfInterest: 1 << 14 /* NX_SYSDEFINED */, callback:…, userInfo:…)`, источник в
-  главный run loop.
-- `MediaKeyDecoder` (чистый, в DisplayCore, без AppKit):
-  `decode(subtype: Int16, data1: Int) -> MediaKeyEvent?`. Приложение получает `subtype` и
-  `data1` из `NSEvent(cgEvent:)` и передаёт числа. Разбор при `subtype == 8`:
+  eventsOfInterest: 1 << 14 /* NX_SYSDEFINED */, callback:…, userInfo:…)`, source added to the
+  main run loop.
+- `MediaKeyDecoder` (pure, in DisplayCore, without AppKit):
+  `decode(subtype: Int16, data1: Int) -> MediaKeyEvent?`. The app gets `subtype` and
+  `data1` from `NSEvent(cgEvent:)` and passes the numbers. Parsing when `subtype == 8`:
   `keyCode = (data1 & 0xFFFF0000) >> 16`, `isDown = ((data1 & 0xFF00) >> 8) == 0x0A`,
-  `isRepeat = (data1 & 0x1) != 0`. Коды: `NX_KEYTYPE_SOUND_UP = 0`, `SOUND_DOWN = 1`,
+  `isRepeat = (data1 & 0x1) != 0`. Codes: `NX_KEYTYPE_SOUND_UP = 0`, `SOUND_DOWN = 1`,
   `BRIGHTNESS_UP = 2`, `BRIGHTNESS_DOWN = 3`, `MUTE = 7`.
-- Политика:
-  - яркость: курсор на внешнем экране → съесть событие (вернуть `nil`) и изменить яркость
-    этого экрана; на встроенном → пропустить системе;
-  - громкость: текущее устройство вывода звука — монитор (CoreAudio:
-    `kAudioHardwarePropertyDefaultOutputDevice`, транспорт
-    `kAudioDeviceTransportTypeDisplayPort`/`HDMI`) и у монитора есть DDC-громкость →
-    съесть и изменить по DDC; иначе пропустить.
-    Примечание: macOS и так не меняет громкость HDMI/DP-выхода, поэтому перехват полезен.
-  - какой монитор у аудиоустройства: сначала `audioDeviceDisplayMap`
-    (`kAudioDevicePropertyDeviceUID` → `DisplayIdentity.key`); если записи нет — по имени
-    устройства (`kAudioObjectPropertyName` совпадает с `productName`), но только если
-    совпадение единственное. У пользователя два «LG HDR 4K», поэтому при неоднозначности
-    громкость не перехватывается, а во вкладке «Дисплеи» (этап 7) предлагается выбрать
-    монитор для аудиоустройства; выбор сохраняется в `audioDeviceDisplayMap`.
-- Обработать `kCGEventTapDisabledByTimeout` и `…ByUserInput`: снова включить тап.
-- Обработка в колбэке быстрая: только декодирование и постановка действия в очередь
-  `MainActor`; DDC — асинхронно.
+- Policy:
+  - brightness: cursor on an external display → eat the event (return `nil`) and change the
+    brightness of that display; on the built-in one → let the event through to the system;
+  - volume: the current audio output device is a monitor (CoreAudio:
+    `kAudioHardwarePropertyDefaultOutputDevice`, transport
+    `kAudioDeviceTransportTypeDisplayPort`/`HDMI`) and the monitor has DDC volume →
+    eat the event and change it over DDC; otherwise let it through.
+    Note: macOS does not change the volume of HDMI/DP output anyway, so interception is useful.
+  - which monitor an audio device belongs to: first `audioDeviceDisplayMap`
+    (`kAudioDevicePropertyDeviceUID` → `DisplayIdentity.key`); if there is no entry — by device
+    name (`kAudioObjectPropertyName` matches `productName`), but only if
+    the match is unique. The user has two "LG HDR 4K", so when the match is ambiguous
+    the volume is not intercepted, and the "Displays" tab (stage 7) offers to pick
+    a monitor for the audio device; the choice is saved in `audioDeviceDisplayMap`.
+- Handle `kCGEventTapDisabledByTimeout` and `…ByUserInput`: re-enable the tap.
+- Handling in the callback is fast: only decoding and enqueuing an action on the
+  `MainActor`; DDC — asynchronously.
 
 ### 6.4 OSD (`App/Sources/HUD/OSDPanel.swift`)
 
-- Собственная панель в стиле системной (скруглённый прямоугольник, значок, 16 делений),
-  на экране, к которому относится изменение, внизу по центру; исчезает через 1,5 с.
-- `NSPanel` без рамки, `ignoresMouseEvents = true`, уровень `.statusBar`,
+- A custom panel in the system style (rounded rectangle, icon, 16 ticks),
+  on the display the change applies to, bottom center; disappears after 1.5 s.
+- Borderless `NSPanel`, `ignoresMouseEvents = true`, level `.statusBar`,
   `collectionBehavior: [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]`.
-- Приватный OSD.framework не используем.
+- The private OSD.framework is not used.
 
-## Тесты
+## Tests
 
-- `MediaKeyDecoderTests`: разбор `data1` для всех кодов, нажатие/отпускание/повтор,
+- `MediaKeyDecoderTests`: parsing `data1` for all codes, press/release/repeat,
   `subtype != 8` → `nil`.
-- `AudioDisplayResolverTests`: явная запись, единственное совпадение по имени, два
-  одинаковых имени → `nil`.
-- `HotkeyActionTests` (в DisplayCore — диспетчер действий без KeyboardShortcuts):
-  шаг яркости, мелкий шаг, границы 0…1, цель «под курсором»/«все».
+- `AudioDisplayResolverTests`: explicit entry, a single name match, two
+  identical names → `nil`.
+- `HotkeyActionTests` (in DisplayCore — an action dispatcher without KeyboardShortcuts):
+  brightness step, fine step, bounds 0…1, target "under the cursor"/"all".
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Назначенные в настройках сочетания работают из любого
-      приложения, в том числе в полноэкранном.
-- [ ] **[пользователь]** Хоткей профиля применяет профиль; хоткей встроенного экрана
-      переключает его; аварийный сброс работает.
-- [ ] **[пользователь]** С включённым перехватом клавиши яркости на встроенной клавиатуре
-      меняют яркость LG, когда курсор на нём, и встроенного — когда на встроенном.
-- [ ] **[пользователь]** OSD появляется на нужном экране.
-- [ ] После повторной сборки разрешение Accessibility сохраняется (подпись Personal Team).
+- [ ] **[user]** Shortcuts assigned in settings work from any
+      app, including in full screen.
+- [ ] **[user]** A profile hotkey applies the profile; the built-in display hotkey
+      toggles it; emergency reset works.
+- [ ] **[user]** With key interception on, the brightness keys on the built-in keyboard
+      change the LG's brightness when the cursor is on it, and the built-in display's — when it is on the built-in one.
+- [ ] **[user]** The OSD appears on the right display.
+- [ ] After a rebuild, the Accessibility permission persists (signed with a Personal Team).
 
-## Подводные камни
+## Gotchas
 
-- При ad-hoc подписи каждый билд — «новое» приложение для TCC: разрешение сбрасывается.
-  Если `Local.xcconfig` нет — предупредить в UI настроек.
-- Тап с `.defaultTap` блокирует события, пока колбэк не вернулся: никаких синхронных DDC.
-- На некоторых клавиатурах (внешние, не Apple) яркость приходит как F14/F15 — это
-  обычные хоткеи, пользователь назначает их сам.
+- With ad-hoc signing, every build is a "new" app for TCC: the permission is reset.
+  If `Local.xcconfig` is missing — warn in the settings UI.
+- A tap with `.defaultTap` blocks events until the callback returns: no synchronous DDC.
+- On some keyboards (external, non-Apple) brightness arrives as F14/F15 — those are
+  ordinary hotkeys; the user assigns them themselves.

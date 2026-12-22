@@ -1,44 +1,44 @@
-# Этап 9. Смена входа (низкий приоритет)
+# Phase 9. Input switching (low priority)
 
-**Цель:** переключать вход монитора (USB-C, HDMI, DisplayPort) из меню и хоткеем.
-Пользователю сейчас не нужно, делаем последним.
+**Goal:** switch the monitor input (USB-C, HDMI, DisplayPort) from the menu and via a hotkey.
+The user does not need this right now; we do it last.
 
-**Предусловия:** этапы 4 и 6.
+**Prerequisites:** stages 4 and 6.
 
-## Что известно
+## What is known
 
-- Стандарт MCCS: VCP `0x60`, значения `0x0F` DP1, `0x10` DP2, `0x11` HDMI1, `0x12` HDMI2,
-  иногда `0x1B` USB-C. Многие LG на запись `0x60` не реагируют или чтение возвращает
-  мусор.
-- LG использует вендорский код `0xF4`, причём, по данным сообщества, с адресом источника
-  `0x50` вместо `0x51` (в m1ddc это команда для LG — проверить по исходникам). Встречающиеся
-  значения: `0x90` HDMI1, `0x91` HDMI2, `0xD0` DisplayPort, `0xD1` USB-C. Не подтверждено
-  на мониторах пользователя.
-- После переключения монитор пропадает для этого Mac (это нормально): сработает
-  инвентарь и, возможно, автопрофиль. Вернуть вход обратно с этого Mac уже нельзя
-  (монитор показывает другой источник и по DDC часто не отвечает через этот порт).
+- Standard MCCS: VCP `0x60`, values `0x0F` DP1, `0x10` DP2, `0x11` HDMI1, `0x12` HDMI2,
+  sometimes `0x1B` USB-C. Many LGs do not respond to writing `0x60`, or reading returns
+  garbage.
+- LG uses the vendor code `0xF4`, and, according to community data, with source address
+  `0x50` instead of `0x51` (in m1ddc this is the command for LG — check against the sources). Reported
+  values: `0x90` HDMI1, `0x91` HDMI2, `0xD0` DisplayPort, `0xD1` USB-C. Not confirmed
+  on the user's monitors.
+- After switching, the monitor disappears for this Mac (this is normal): the inventory
+  will fire and, possibly, an auto-profile. The input cannot be switched back from this
+  Mac (the monitor shows a different source and over DDC often does not respond via this port).
 
-## Задачи
+## Tasks
 
-1. Разведка через `mbd-probe ddc get <id> 0x60` и экспериментальную команду
-   `mbd-probe ddc set-raw <id> --source 0x50 0xF4 <value>`; найти рабочие значения для
-   обоих LG, записать в `hardware.md`.
-2. `InputSource` в DisplayCore: список входов монитора, метод (`standard0x60` / `lgF4`),
-   значения. Таблица известных моделей (vendor:product → метод и значения) + ручная
-   настройка во вкладке «Дисплеи».
-3. Меню: подменю «Вход» в секции дисплея (только если входы настроены), с предупреждением
-   при выборе входа, отличного от текущего: «монитор переключится на другой источник».
-4. Хоткеи: `KeyboardShortcuts.Name.input(identity.key, input)` — динамические, создаются для
-   настроенных входов.
-5. `DDCPacket` дополнить построением пакета с произвольным адресом источника (`0x50`) и
-   контрольной суммой с ним.
+1. Recon via `mbd-probe ddc get <id> 0x60` and the experimental command
+   `mbd-probe ddc set-raw <id> --source 0x50 0xF4 <value>`; find working values for
+   both LGs and record them in `hardware.md`.
+2. `InputSource` in DisplayCore: the list of a monitor's inputs, the method (`standard0x60` / `lgF4`),
+   values. A table of known models (vendor:product → method and values) + manual
+   configuration in the "Displays" tab.
+3. Menu: an "Input" submenu in the display section (only if inputs are configured), with a warning
+   when choosing an input other than the current one: "the monitor will switch to another source".
+4. Hotkeys: `KeyboardShortcuts.Name.input(identity.key, input)` — dynamic, created for
+   configured inputs.
+5. Extend `DDCPacket` with building a packet with an arbitrary source address (`0x50`) and
+   its matching checksum.
 
-## Тесты
+## Tests
 
-- Пакеты `0xF4` с адресом `0x50`: контрольная сумма.
-- Выбор метода по таблице моделей и ручной настройке.
+- `0xF4` packets with address `0x50`: the checksum.
+- Method selection from the model table and manual configuration.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Выбранный вход включается на мониторе из меню и хоткеем.
-- [ ] Для мониторов без настроенных входов пункт не показывается.
+- [ ] **[user]** The selected input is activated on the monitor from the menu and via a hotkey.
+- [ ] For monitors without configured inputs the item is not shown.

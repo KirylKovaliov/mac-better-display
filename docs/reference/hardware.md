@@ -1,169 +1,176 @@
-# Железо разработчика
+# Developer hardware
 
-Факты сняты на машине разработчика 2026-12-20 командами `system_profiler`, `ioreg`
-и проверочными скриптами через `dlsym`. Серийные номера намеренно не записаны:
-репозиторий публичный. Дополняйте этот файл по мере проверки (особенно на этапе 1).
+Facts captured on the developer machine on 2026-12-20 with `system_profiler`, `ioreg`
+and verification scripts via `dlsym`. Serial numbers are deliberately not recorded:
+the repository is public. Keep adding to this file as things get verified (especially
+during phase 1).
 
-## Машина
+## Machine
 
-- MacBook Pro 16" (по иконке дисплея в CoreDisplay), Apple M5 Pro, arm64.
-- macOS 27.3 (сборка 26C62).
-- Xcode 27.3 установлен в `/Applications/Xcode.app`, но `xcode-select -p` указывает на
-  `/Library/Developer/CommandLineTools`. Скрипты должны выставлять
-  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` сами; переключать
-  `xcode-select` через `sudo` может только пользователь.
-- XcodeGen не установлен (`brew install xcodegen`, ставит пользователь или агент с его
-  согласия). Homebrew есть.
+- MacBook Pro 16" (by the display icon in CoreDisplay), Apple M5 Pro, arm64.
+- macOS 27.3 (build 26C62).
+- Xcode 27.3 is installed in `/Applications/Xcode.app`, but `xcode-select -p` points to
+  `/Library/Developer/CommandLineTools`. Scripts must set
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` themselves; only the user
+  may switch `xcode-select` via `sudo`.
+- XcodeGen is not installed (`brew install xcodegen` — run by the user or by the agent
+  with their consent). Homebrew is available.
 
-## Дисплеи
+## Displays
 
-| | Встроенный | LG HDR 4K (USB-C) | LG HDR 4K (HDMI) |
+| | Built-in | LG HDR 4K (USB-C) | LG HDR 4K (HDMI) |
 |---|---|---|---|
-| Подключение | внутреннее | USB-C (DP Alt Mode), `dispext0` | HDMI (порт MacBook, внутри DisplayPort через конвертер: `Port-HDMI@1/DisplayPort`), `dispext1` |
+| Connection | internal | USB-C (DP Alt Mode), `dispext0` | HDMI (MacBook port, DisplayPort inside via a converter: `Port-HDMI@1/DisplayPort`), `dispext1` |
 | `CGDirectDisplayID` | 0x1 | 0x4 | 0x2 |
 | Vendor ID | 1552 (`610`, Apple) | 7789 (`1E6D`, `GSM` LG) | 7789 (`1E6D`, `GSM` LG) |
 | Product ID | 41055 (`A05F`) | **30471** (`7707`) | **30470** (`7706`) |
-| `kDisplayTransportType` | 0 (встроенный) | 1 (DP/USB-C) | 3 (HDMI; плюс `IODisplayIsHDMISink = 1`) |
-| Пиксели | 3456 × 2234 | 3840 × 2160 | 3840 × 2160 |
-| Частота | ProMotion | 56–61 Гц | 56–61 Гц |
-| Год/неделя выпуска | — | 2020 / 11 | 2020 / 11 |
-| Серийный номер | есть | есть, но в EDID поле серийно **нули** | есть (плюс алфавитно-цифровой), в EDID тоже нули |
-| Строка `EDID UUID` | — | `1E6D0777-0000-0000-0B1E-0104B53C2278` | `1E6D0677-0000-0000-0B1E-0103803C2278` |
+| `kDisplayTransportType` | 0 (built-in) | 1 (DP/USB-C) | 3 (HDMI; plus `IODisplayIsHDMISink = 1`) |
+| Pixels | 3456 × 2234 | 3840 × 2160 | 3840 × 2160 |
+| Refresh rate | ProMotion | 56–61 Hz | 56–61 Hz |
+| Year/week of manufacture | — | 2020 / 11 | 2020 / 11 |
+| Serial number | present | present, but the serial field in EDID is **zeros** | present (plus alphanumeric), also zeros in EDID |
+| `EDID UUID` string | — | `1E6D0777-0000-0000-0B1E-0104B53C2278` | `1E6D0677-0000-0000-0B1E-0103803C2278` |
 
-Установлено на этапе 1: USB-C — LG с Product ID 30471 (`dispext0`), HDMI — 30470
-(`dispext1`). У двух LG **разные** Product ID, поэтому сопоставление профилей с ними
-однозначно даже без серийных номеров. В `EDID UUID` обоих мониторов поле серийного
-номера (байты EDID 12–15) обнулено — строки безопасны для репозитория
-(`Fixtures/edid-uuid.txt`). `kDisplayTransportType`: 0 — встроенный, 1 — DP (USB-C/TB),
-3 — HDMI; у HDMI-монитора в словаре CoreDisplay дополнительно `IODisplayIsHDMISink = 1`.
+Established during phase 1: USB-C is the LG with Product ID 30471 (`dispext0`), HDMI is
+30470 (`dispext1`). The two LGs have **different** Product IDs, so profile matching is
+unambiguous even without serial numbers. In the `EDID UUID` of both monitors the serial
+number field (EDID bytes 12–15) is zeroed — the strings are safe for the repository
+(`Fixtures/edid-uuid.txt`). `kDisplayTransportType`: 0 — built-in, 1 — DP (USB-C/TB),
+3 — HDMI; the HDMI monitor's CoreDisplay dictionary additionally has
+`IODisplayIsHDMISink = 1`.
 
-Состояние на момент снятия: один из LG — главный экран, режим «выглядит как»
-1920 × 1080 HiDPI при 60 Гц; встроенный экран **аппаратно зеркалирует** главный LG
-(так пользователь сейчас «выключает» встроенный экран); второй LG — отдельный экран
-1920 × 1080 HiDPI. Какой из двух LG главный, не записано.
+State at the time of capture: one of the LGs is the main display, "looks like" mode
+1920 × 1080 HiDPI at 60 Hz; the built-in display **hardware-mirrors** the main LG
+(this is how the user currently "disables" the built-in display); the second LG is a
+separate display at 1920 × 1080 HiDPI. Which of the two LGs is the main one was not
+recorded.
 
 ## IORegistry
 
-- Фреймбуферы: класс `IOMobileFramebufferShim`. Встроенный —
+- Framebuffers: class `IOMobileFramebufferShim`. Built-in —
   `IOService:/AppleARMPE/arm-io@10F00000/AppleSoCIO/disp0@88000000/IOMobileFramebufferShim`,
-  внешние — под `dispext0@B0000000`, `dispext1@90000000` и т. д.
-- Свойство `DisplayAttributes` у фреймбуфера содержит `ProductAttributes`
+  external ones — under `dispext0@B0000000`, `dispext1@90000000`, etc.
+- The `DisplayAttributes` property of a framebuffer contains `ProductAttributes`
   (`ManufacturerID`, `ProductID`, `SerialNumber`, `AlphanumericSerialNumber`,
-  `ProductName`, `YearOfManufacture`, `WeekOfManufacture`), а также `MaximumRefreshRate`,
-  `SupportsActiveOff`, `PortID` и др.
-- Свойство `EDID UUID` вида `1E6D0677-0000-0000-0B1E-0…`: первые байты кодируют vendor
-  (0x1E6D = `GSM`) и product (0x7706 в little-endian = 30470), дальше неделя и год.
-- DDC-сервисы: класс `DCPAVServiceProxy`, три штуки — один `Location = Embedded`
-  (встроенный) и два `Location = External` (оба LG, **включая HDMI**). В обходе дерева
-  IOService каждый `DCPAVServiceProxy` идёт после своего `IOMobileFramebufferShim`
-  в том же поддереве `dispN` / `dispextN`.
-- `CoreDisplay_DisplayCreateInfoDictionary(displayID)` возвращает `IODisplayLocation` — путь
-  фреймбуфера в IORegistry. Это основной ключ для сопоставления DDC-сервиса с
-  `CGDirectDisplayID` (см. `ddc.md`). Там же `kCGDisplayUUID`, `DisplayVendorID`,
+  `ProductName`, `YearOfManufacture`, `WeekOfManufacture`), as well as `MaximumRefreshRate`,
+  `SupportsActiveOff`, `PortID` and others.
+- The `EDID UUID` property looks like `1E6D0677-0000-0000-0B1E-0…`: the first bytes encode the
+  vendor (0x1E6D = `GSM`) and product (0x7706 in little-endian = 30470), then week and year.
+- DDC services: class `DCPAVServiceProxy`, three of them — one with `Location = Embedded`
+  (built-in) and two with `Location = External` (both LGs, **including HDMI**). When walking
+  the IOService tree, each `DCPAVServiceProxy` comes after its `IOMobileFramebufferShim`
+  in the same `dispN` / `dispextN` subtree.
+- `CoreDisplay_DisplayCreateInfoDictionary(displayID)` returns `IODisplayLocation` — the
+  framebuffer's path in IORegistry. This is the primary key for matching a DDC service to a
+  `CGDirectDisplayID` (see `ddc.md`). Also there: `kCGDisplayUUID`, `DisplayVendorID`,
   `DisplayProductID`, `DisplaySerialNumber`, `kDisplayTransportType`.
 
-## Проверенные символы (macOS 27.3)
+## Verified symbols (macOS 27.3)
 
-Все найдены через `dlsym`, кроме отмеченных:
+All found via `dlsym`, except where noted:
 
-| Символ | Библиотека | Есть |
+| Symbol | Library | Present |
 |---|---|---|
-| `CGSConfigureDisplayEnabled`, `SLSConfigureDisplayEnabled` | SkyLight | да |
-| `CGSConfigureDisplayEnabled` | CoreGraphics (реэкспорт) | да |
-| `CGSGetDisplayList`, `SLSGetDisplayList`, `CGSMainConnectionID` | SkyLight | да |
-| `CGDisplayCreateUUIDFromDisplayID` | ColorSync (в CoreGraphics **нет**) | да |
-| `DisplayServicesGetBrightness`, `DisplayServicesSetBrightness`, `DisplayServicesCanChangeBrightness` | DisplayServices | да |
-| `DisplayServicesBrightnessChanged` | DisplayServices | **нет** |
-| `IOAVServiceCreateWithService`, `IOAVServiceReadI2C`, `IOAVServiceWriteI2C`, `IOAVServiceCreate` | IOKit | да |
-| `CoreDisplay_DisplayCreateInfoDictionary`, `CoreDisplay_Display_SetUserBrightness` | CoreDisplay | да |
+| `CGSConfigureDisplayEnabled`, `SLSConfigureDisplayEnabled` | SkyLight | yes |
+| `CGSConfigureDisplayEnabled` | CoreGraphics (re-export) | yes |
+| `CGSGetDisplayList`, `SLSGetDisplayList`, `CGSMainConnectionID` | SkyLight | yes |
+| `CGDisplayCreateUUIDFromDisplayID` | ColorSync (**not** in CoreGraphics) | yes |
+| `DisplayServicesGetBrightness`, `DisplayServicesSetBrightness`, `DisplayServicesCanChangeBrightness` | DisplayServices | yes |
+| `DisplayServicesBrightnessChanged` | DisplayServices | **no** |
+| `IOAVServiceCreateWithService`, `IOAVServiceReadI2C`, `IOAVServiceWriteI2C`, `IOAVServiceCreate` | IOKit | yes |
+| `CoreDisplay_DisplayCreateInfoDictionary`, `CoreDisplay_Display_SetUserBrightness` | CoreDisplay | yes |
 
-## Проверено на этапе 1 (спаки, 2026-12-22)
+## Verified in phase 1 (spikes, 2026-12-22)
 
 - [x] Product ID: USB-C = 30471 (`dispext0`, CG 0x4), HDMI = 30470 (`dispext1`, CG 0x2).
-- [x] DDC чтение яркости (VCP 0x10): USB-C 100/100, HDMI 100/100 — работают оба.
-- [x] DDC запись яркости: оба монитора принимают `SetFeatureRequest` (60 → обратно 100),
-      read-back совпадает. Wire-формат подтверждён байт-в-байт (`Fixtures/ddc/lg-hdr-4k.hex`).
-- [x] Поддержка VCP (оба LG отвечают корректной структурой): контраст 0x12 — есть
-      (отвечает 70/100, хотя датчика нет — не использовать), громкость 0x62 — есть
-      (юниты 29 и 100), mute-подобный 0x8D — есть (2), вход 0x60 — есть (list, max=18;
-      на HDMI-юните current ML=0x11), питание 0xD6 — есть (momentary, max=5).
-- [x] Тайминги DDC: одной записи запроса мониторинги не хватает (ответ — мусор `6E 80 BE 20…`
-      или нули). Рабочая схема как в MonitorControl arm64: записать запрос **дважды**
-      (пауза 10 мс), пауза 50 мс, прочитать 11 байт; при несовпадении контрольной суммы
-      повторять весь цикл до 5 раз (пауза 20 мс). Обычно хватает 1 попытки, редко 2.
-- [x] `DisplayServicesGetBrightness` / `SetBrightness` для встроенного: работают
-      (чтение 0.333, запись 0.6 → назад). `DisplayServicesCanChangeBrightness` = true.
-      Встроенный экран на DDC/CI не отвечает (читалки возвращают нули) — яркость
-      встроенного только через DisplayServices.
-- [x] Полные строки `EDID UUID` обоих LG сохранены в `Fixtures/edid-uuid.txt`
-      (серийные поля обнулены самим монитором).
-- [x] Аудиоустройства мониторов в CoreAudio: два устройства с одинаковым именем
-      `LG HDR 4K`, транспорты `HDMI` и `DisplayPort`, 2 канала. system_profiler UID
-      не отдаёт — различать через AudioObject `DeviceUID`/`Name` (этап 9).
-- [x] Переподключение кабеля (2026-12-22, тест с пользователем): меню обновилось за <1 с,
-      в логе ровно один `refresh()` на событие (пачка гасится debounce'ом), identity
-      LG (HDMI) совпал до и после. **Поведение системы: при выдёргивании второстепенного
-      внешнего монитора macOS переназначила главный экран на встроенный**
-      (0x4 → 0x1), после возврата кабеля — обратно. Учитывать на этапах 3 и 5
-      (профиль «главный экран» может уехать сам).
-- [x] `CGSConfigureDisplayEnabled(false)` для встроенного экрана при зеркалировании и без:
-      работает в обоих случаях (macOS 27.3, проверено 2026-12-22 со спайками). В зеркале
-      гаснет только встроенный, участник зеркала — остальные без изменений. **Без
-      зеркалирования можно выключить даже главный дисплей** — macOS сама переносит `main`
-      на другой активный, а при возврате встроенный снова становится главным. Снятие
-      зеркала (`CGConfigureDisplayMirrorOfDisplay(id, nil)`) тоже переназначает главный —
-      на встроенный.
-- [x] Включение обратно: отключённый встроенный **исчезает из `CGGetOnlineDisplayList`**,
-      пока хоть один внешний онлайн (исключение: когда отключённый встроенный остался
-      последним дисплеем, он в online-списке есть, но экран тёмный). `CGSConfigureDisplayEnabled(true)`
-      включает тем же ID, прежним режимом, и **зеркало восстанавливается само**; после
-      переподключения кабелей macOS тоже пересоздаёт зеркало сама.
-- [x] Поведение после сна и пробуждения с отключённым встроенным экраном: сон и пробуждение
-      **не возвращают** отключённый экран — состояние держится (проверено 2026-12-22).
-- [x] Встроенный отключён, внешние выдернуты, сторожа нет: **macOS встроенный сама не
-      включает** — темнота до срабатывания таймера отката (2026-12-22). Отсюда:
-      `reenableOnQuit` остаётся по умолчанию вкл, сторож — единственная защита.
-- [x] Дополнительно (2026-12-22): после переподключения обоих LG их `CGDirectDisplayID`
-      **поменялись местами** (USB-C стал 0x2, HDMI стал 0x4) — CG-идентификаторы нестабильны,
-      сопоставление только по identity (`data-model.md`).
-- [ ] Медиаклавиши яркости встроенной клавиатуры приходят как `NX_SYSDEFINED` subtype 8: ___.
-      (нужен Accessibility для iTerm — см. ниже)
+- [x] DDC brightness read (VCP 0x10): USB-C 100/100, HDMI 100/100 — both work.
+- [x] DDC brightness write: both monitors accept `SetFeatureRequest` (60 → back to 100),
+      read-back matches. Wire format confirmed byte-for-byte (`Fixtures/ddc/lg-hdr-4k.hex`).
+- [x] VCP support (both LGs reply with a proper structure): contrast 0x12 — present
+      (replies 70/100 although there is no sensor — do not use), volume 0x62 — present
+      (units 29 and 100), mute-like 0x8D — present (2), input 0x60 — present (list, max=18;
+      current ML=0x11 on the HDMI unit), power 0xD6 — present (momentary, max=5).
+- [x] DDC timings: a single request write is not enough (the reply is garbage
+      `6E 80 BE 20…` or zeros). Working scheme as in MonitorControl arm64: write the request
+      **twice** (10 ms pause), pause 50 ms, read 11 bytes; on checksum mismatch,
+      repeat the whole cycle up to 5 times (20 ms pause). Usually 1 attempt is enough,
+      rarely 2.
+- [x] `DisplayServicesGetBrightness` / `SetBrightness` for the built-in display: works
+      (read 0.333, write 0.6 → back). `DisplayServicesCanChangeBrightness` = true.
+      The built-in display does not respond to DDC/CI (readers return zeros) — built-in
+      brightness only via DisplayServices.
+- [x] Full `EDID UUID` strings of both LGs saved in `Fixtures/edid-uuid.txt`
+      (the serial fields are zeroed by the monitor itself).
+- [x] Monitor audio devices in CoreAudio: two devices with the same name
+      `LG HDR 4K`, transports `HDMI` and `DisplayPort`, 2 channels. system_profiler
+      does not return a UID — distinguish via AudioObject `DeviceUID`/`Name` (phase 9).
+- [x] Cable re-plug (2026-12-22, test with the user): the menu updated in <1 s,
+      the log shows exactly one `refresh()` per event (bursts are absorbed by debounce),
+      the LG (HDMI) identity matched before and after. **System behavior: when the
+      secondary external monitor was unplugged, macOS reassigned the main display to the
+      built-in one** (0x4 → 0x1), and back after the cable was reconnected. Take this into
+      account in phases 3 and 5 (a "main display" profile setting can move on its own).
+- [x] `CGSConfigureDisplayEnabled(false)` for the built-in display both while mirroring and
+      without: works in both cases (macOS 27.3, verified 2026-12-22 with the spikes). In
+      mirroring, only the built-in display blanks; the other mirroring participants are
+      unchanged. **Without mirroring you can even turn off the main display** — macOS moves
+      `main` to another active display itself, and on return the built-in display becomes
+      main again. Removing mirroring (`CGConfigureDisplayMirrorOfDisplay(id, nil)`) also
+      reassigns the main display — to the built-in one.
+- [x] Turning back on: a disabled built-in display **disappears from `CGGetOnlineDisplayList`**
+      while at least one external display is online (exception: when the disabled built-in
+      display is left as the only display, it is in the online list but the screen is dark).
+      `CGSConfigureDisplayEnabled(true)`
+      turns it on with the same ID and the same mode, and **mirroring is restored on its
+      own**; after cables are re-plugged, macOS also recreates the mirror by itself.
+- [x] Behavior after sleep and wake with the built-in display disabled: sleep and wake
+      **do not bring back** a disabled display — the state persists (verified 2026-12-22).
+- [x] Built-in disabled, external displays unplugged, no watchdog: **macOS does not re-enable
+      the built-in display on its own** — darkness until the revert timer fires (2026-12-22).
+      Hence `reenableOnQuit` stays on by default and the watchdog is the only safeguard.
+- [x] Additional (2026-12-22): after re-plugging both LGs, their `CGDirectDisplayID`s
+      **swapped places** (USB-C became 0x2, HDMI became 0x4) — CG identifiers are unstable,
+      match only by identity (`data-model.md`).
+- [ ] Built-in keyboard brightness media keys arrive as `NX_SYSDEFINED` subtype 8: ___.
+      (Accessibility is needed for iTerm — see below)
 
-## Проверено на этапе 2 (режимы, 2026-12-22)
+## Verified in phase 2 (modes, 2026-12-22)
 
-Инвентарь `mbd-probe modes <id> --json` с `kCGDisplayShowDuplicateLowResolutionModes`
-(фикстуры `Fixtures/modes/`):
+Inventory from `mbd-probe modes <id> --json` with `kCGDisplayShowDuplicateLowResolutionModes`
+(fixtures in `Fixtures/modes/`):
 
-- Режимов всего: встроенный 138, LG USB-C 104, LG HDMI 210; из них
-  `!isUsableForDesktop` (не годятся для рабочего стола, в меню не попадают):
+- Total modes: built-in 138, LG USB-C 104, LG HDMI 210; of those
+  `!isUsableForDesktop` (not usable for the desktop, kept out of the menu):
   0 / 27 / 52.
-- Дублей по `(width, height, pixelWidth, pixelHeight, частота до 0,01)` среди
-  пригодных режимов нет — дубли этого API появляются только среди непригодных.
-- Групп «выглядит как» с HiDPI-флагом: 23 / 40 / 34; у всех трёх дисплеев
-  системный вид по умолчанию — только HiDPI (обычные варианты прячутся за
-  «Показать все режимы»).
-- У встроенного в группе 1920 × 1080 HiDPI есть и 60, и 59,94 Гц — это разные
-  режимы, склеивать их нельзя. У LG HDMI в 1920 × 1080 HiDPI частоты [60, 50, 30, 25, 24].
-- ProMotion: CG **не отдаёт** отдельный адаптивный псевдорежим — во встроенном
-  списке фиксированные 120/60/50/48/…; подпись «ProMotion» вешает приложение на
-  максимальную частоту (как в меню системных настроек).
-- Ручная смена из меню с подтверждением (`.forSession` → «Оставить» → `.permanently`):
-  после «Оставить» режим переживает переподключение кабеля; возврат по таймауту
-  работает (проверено пользователем).
-- После смены режима macOS сам сдвигает соседние дисплеи (меняются `bounds`) —
-  подтвердилось на железе; не исправлять до этапа 5.
+- Among usable modes there are no duplicates by `(width, height, pixelWidth, pixelHeight,
+  refresh rate to 0.01)` — duplicates of this API appear only among unusable modes.
+- "Looks like" groups with the HiDPI flag: 23 / 40 / 34; on all three displays
+  the system default look — HiDPI only (regular variants are hidden behind
+  "Show All Resolutions").
+- In the built-in display's 1920 × 1080 HiDPI group there are both 60 and 59.94 Hz — these
+  are different modes and must not be merged. On the LG HDMI, 1920 × 1080 HiDPI has
+  refresh rates [60, 50, 30, 25, 24].
+- ProMotion: CG **does not return** a separate adaptive pseudo-mode — the built-in list has
+  fixed 120/60/50/48/…; the "ProMotion" label is attached by the app to the highest
+  refresh rate (as in the System Settings menu).
+- Manual change from the menu with confirmation (`.forSession` → "Keep" → `.permanently`):
+  after "Keep", the mode survives a cable re-plug; the timeout revert
+  works (verified by the user).
+- After a mode change, macOS itself shifts neighboring displays (`bounds` change) —
+  confirmed on hardware; do not fix before phase 5.
 
-## Медиаклавиши: требование Accessibility (проверено 2026-12-22, отложено)
+## Media keys: Accessibility requirement (verified 2026-12-22, postponed)
 
-Глобальный монитор событий (`NSEvent.addGlobalMonitorForEvents`, `.systemDefined`)
-не видит ничего без Accessibility: `AXIsProcessTrusted()` = false для процессов,
-запущенных из iTerm. `mbd-probe keys` теперь сам вызывает
-`AXIsProcessTrustedWithOptions(prompt: true)`; без прав он не падает, просто молчит.
+The global event monitor (`NSEvent.addGlobalMonitorForEvents`, `.systemDefined`)
+sees nothing without Accessibility: `AXIsProcessTrusted()` = false for processes
+launched from iTerm. `mbd-probe keys` now calls
+`AXIsProcessTrustedWithOptions(prompt: true)` itself; without permission it does not
+crash, it just stays silent.
 
-Нюансы macOS 26+ (здесь и застопорился спайк):
-- в списке Accessibility **нет кнопки «+»** — приложение появляется там только после
-  собственного системного запроса;
-- процесс, запущенный через `opencode-pty` (не `.app`), «виноват» в смысле TCC, но
-  в список не добавляется и запрос от него не показывается;
-- рабочий путь: запуск бинаря из обычного окна терминала (iTerm/Terminal), одобрение
-  диалога, перезапуск. Сделать перед этапом 6.
+macOS 26+ nuances (this is where the spike got stuck):
+- the Accessibility list has **no "+" button** — an app appears there only after
+  its own system request;
+- a process launched via `opencode-pty` (not an `.app`) is the TCC "responsible" party, but
+  it is not added to the list and no prompt is shown from it;
+- the working path: run the binary from a regular terminal window (iTerm/Terminal), approve
+  the dialog, restart. Do this before phase 6.

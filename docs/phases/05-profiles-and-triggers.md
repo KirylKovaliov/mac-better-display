@@ -1,51 +1,51 @@
-# Этап 5. Профили и триггеры
+# Phase 5. Profiles and triggers
 
-**Цель:** сохранять текущее состояние в профиль, применять профиль вручную и автоматически
-при смене набора дисплеев, а также по событиям: крышка, питание, пробуждение.
+**Goal:** save the current state into a profile, apply a profile manually and automatically
+when the set of displays changes, and also on events: lid, power, wake.
 
-**Предусловия:** этапы 2, 3, 4. Модель и формат файла: `docs/reference/data-model.md`.
+**Prerequisites:** stages 2, 3, 4. Model and file format: `docs/reference/data-model.md`.
 
-## Задачи
+## Tasks
 
-### 5.1 Модель и хранилище (`Profiles/Profile.swift`, `Profiles/ProfileStore.swift`)
+### 5.1 Model and store (`Profiles/Profile.swift`, `Profiles/ProfileStore.swift`)
 
-- Типы `Profile`, `DisplayConfig`, `ModeSpec`, `TriggerRule` по `data-model.md`.
-- `ProfileStore` (`@MainActor`): загрузка, сохранение (атомарно + `.bak`), настройки
-  кодировщика и ручное кодирование `MirrorSetting`/`TriggerCondition` по `data-model.md`,
-  миграции по `schemaVersion`, режим только для чтения при будущей версии, импорт и экспорт.
-- Семантика полей `nil` и частичных профилей — `data-model.md`, раздел «Семантика
-  частичных профилей». Это источник правды для планировщика.
-- Наблюдаемое состояние для UI (`profiles`, `rules`, `lastAppliedProfileID`).
+- The `Profile`, `DisplayConfig`, `ModeSpec`, `TriggerRule` types per `data-model.md`.
+- `ProfileStore` (`@MainActor`): loading, saving (atomic + `.bak`), encoder configuration
+  and manual encoding of `MirrorSetting`/`TriggerCondition` per `data-model.md`,
+  migrations by `schemaVersion`, read-only mode for a future version, import and export.
+- Semantics of `nil` fields and partial profiles — `data-model.md`, section "Partial profile
+  semantics". This is the source of truth for the planner.
+- Observable state for the UI (`profiles`, `rules`, `lastAppliedProfileID`).
 
-### 5.2 Снимок в профиль (`Profiles/ProfileCapture.swift`, чистый код)
+### 5.2 Snapshot into a profile (`Profiles/ProfileCapture.swift`, pure code)
 
 `ProfileCapture.make(from snapshot: SystemSnapshot, brightness: [DisplayIdentity: Double], options:) -> Profile`:
 
-- для каждого подключённого дисплея заполняются все поля: `enabled`, `isMain`, `origin`
-  относительно главного, `mode` → `ModeSpec`, `mirrorOf` (`.none` или `.of`),
-  яркость/контраст/громкость (по флагам `options`: что включить в профиль).
-- Имя профиля задаёт вызывающий (приложение), DisplayCore строк не формирует.
+- for every connected display all fields are filled in: `enabled`, `isMain`, `origin`
+  relative to the main one, `mode` → `ModeSpec`, `mirrorOf` (`.none` or `.of`),
+  brightness/contrast/volume (per the `options` flags: what to include in the profile).
+- The profile name is set by the caller (the app); DisplayCore does not build strings.
 
-### 5.3 Сопоставление (`Profiles/DisplayMatcher.swift`, чистый код)
+### 5.3 Matching (`Profiles/DisplayMatcher.swift`, pure code)
 
-По `data-model.md`: счёт, назначение перебором, неоднозначность.
+Per `data-model.md`: scoring, brute-force assignment, ambiguity.
 `DisplayMatcher.match(profile:snapshot:) -> MatchResult` (`.exact(assignment)`,
 `.partial(missing:)`, `.ambiguous`, `.extraDisplays`).
 
-Профиль подходит для автоприменения только при `.exact`: все дисплеи профиля найдены,
-и лишних подключённых внешних нет. Ручное применение и правила принимают `.partial` и
-`.extraDisplays` (применяется к найденным; отсутствующие перечисляются в `ApplyReport`).
-`.ambiguous` не применяется автоматически никогда; вручную — после предупреждения.
+A profile is eligible for auto-apply only on `.exact`: all profile displays are found
+and there are no extra connected external displays. Manual application and rules accept `.partial` and
+`.extraDisplays` (it is applied to the ones found; missing ones are listed in `ApplyReport`).
+`.ambiguous` is never applied automatically; manually — after a warning.
 
-### 5.4 Планировщик (`Profiles/ProfilePlanner.swift`, чистый код)
+### 5.4 Planner (`Profiles/ProfilePlanner.swift`, pure code)
 
-Главная тестируемая часть этапа. На входе — снимок, профиль, назначение; на выходе —
-упорядоченный план шагов:
+The main tested part of the stage. Inputs — a snapshot, a profile, an assignment; the output is an
+ordered plan of steps:
 
 ```swift
 public enum PlanStep: Equatable, Sendable {
     case enable(CGDirectDisplayID)
-    case configure(ConfigurationBatch)       // одна CG-транзакция: зеркала, режимы, origins
+    case configure(ConfigurationBatch)       // one CG transaction: mirrors, modes, origins
     case disable(CGDirectDisplayID)
     case setBrightness(CGDirectDisplayID, Double)
     case setContrast(CGDirectDisplayID, Double)
@@ -53,123 +53,123 @@ public enum PlanStep: Equatable, Sendable {
 }
 ```
 
-Порядок (важно):
+Order (important):
 
-1. `enable` для дисплеев, которые профиль хочет включёнными, а сейчас они выключены.
-2. `configure`: снять лишние зеркала → назначить нужные → режимы → координаты.
-   Координаты пересчитываются после смены режимов, потому что меняются размеры
-   (`ArrangementMath.layout(relativeOrigins:sizes:main:)`): главный в (0, 0), остальные по сохранённым
-   смещениям, с прилипанием к краям, чтобы не было зазоров и перекрытий.
-3. `disable` для дисплеев, которые профиль хочет выключенными. Последним, чтобы
-   никогда не оказаться без экрана. Если выключаемый дисплей главный, а профиль не назначил
-   другого, перед `disable` добавить `makeMain` для любого включённого.
-4. DDC и яркость — асинхронно, после успешной конфигурации.
+1. `enable` for displays the profile wants enabled but which are currently off.
+2. `configure`: remove extra mirrors → assign the needed ones → modes → coordinates.
+   Coordinates are recomputed after mode changes, because sizes change
+   (`ArrangementMath.layout(relativeOrigins:sizes:main:)`): the main display at (0, 0), the others at their saved
+   offsets, with snapping to edges so there are no gaps or overlaps.
+3. `disable` for displays the profile wants turned off. Last, so as to
+   never end up without a screen. If the display being turned off is the main one and the profile did not assign
+   another, add `makeMain` for any enabled display before `disable`.
+4. DDC and brightness — asynchronously, after a successful configuration.
 
-До начала планировщик строит итоговое состояние питания и вызывает
-`PowerGuard.validate(final:snapshot:)`; при ошибке план не выполняется вовсе.
+Before starting, the planner builds the final power state and calls
+`PowerGuard.validate(final:snapshot:)`; on error the plan is not executed at all.
 
-Шаги, которые ничего не меняют (режим уже такой), в план не попадают. Пустой план =
-профиль уже применён. Поля `nil` в профиле шагов не порождают.
+Steps that change nothing (the mode is already the same) do not make it into the plan. An empty plan =
+the profile is already applied. `nil` fields in the profile produce no steps.
 
-**Планирование по стадиям.** После `enable` ID дисплея может смениться, а сам дисплей
-появиться с задержкой. Поэтому планировщик вызывается дважды:
+**Staged planning.** After `enable` a display's ID may change, and the display itself may
+appear with a delay. Therefore the planner is called twice:
 
-- стадия A: только шаги `enable` (по снимку «до»);
-- ожидание события `displaysReconfigured` (не дольше 3 с), новый снимок, повторное
-  сопоставление `DisplayMatcher`;
-- стадия B: `configure`, `disable`, DDC — по новому снимку.
+- stage A: only `enable` steps (from the "before" snapshot);
+- wait for the `displaysReconfigured` event (no longer than 3 s), take a new snapshot, re-run
+  `DisplayMatcher`;
+- stage B: `configure`, `disable`, DDC — from the new snapshot.
 
-Если стадия A пустая, сразу стадия B.
+If stage A is empty, go straight to stage B.
 
-### 5.5 Исполнитель (`Profiles/ProfileApplier.swift`)
+### 5.5 Applier (`Profiles/ProfileApplier.swift`)
 
-- Выполняет план через `ModeController`, `ConfigurationTransaction` (общая транзакция
-  для `configure`, `.permanently`), `PowerControlling`, `BrightnessRouter`.
-- Ошибка на шаге 1–3 → откат к снимку «до» (обратный план от снимка «до»), запись в лог,
-  уведомление пользователю (`UNUserNotificationCenter`, разрешение спросить при первом
-  применении профиля).
-- После применения: подождать слияния событий, снять снимок, сравнить с желаемым
-  (`ProfileVerifier`). Если macOS перебил раскладку своей сохранённой — повторить один раз.
-- Все применения идут через `ApplyCoordinator` (`core-api.md`). Пока идёт применение и 2 с
-  после него, автоприменение и правила игнорируют события, чтобы не зациклиться.
-- Подтверждение: для `ApplyReason.manualMenu`, `.hotkey`, `.settings` — если план меняет
-  режимы или выключает дисплеи, применить режимы с `.forSession` и показать
-  `PendingChange`; «Оставить» повторно применяет режимы с `.permanently`, «Вернуть» или
-  таймаут — обратный план от снимка «до». Для `.rule`, `.autoApply`, `.launch` —
-  без подтверждения, сразу `.permanently`.
+- Executes the plan via `ModeController`, `ConfigurationTransaction` (a single transaction
+  for `configure`, `.permanently`), `PowerControlling`, `BrightnessRouter`.
+- An error at step 1–3 → revert to the "before" snapshot (a reverse plan from the "before" snapshot), a log entry,
+  a notification to the user (`UNUserNotificationCenter`, ask for permission at the first
+  profile application).
+- After applying: wait for events to settle, take a snapshot, compare with the desired state
+  (`ProfileVerifier`). If macOS overrode the arrangement with its own saved one — repeat once.
+- All applications go through `ApplyCoordinator` (`core-api.md`). While an application is in progress and for 2 s
+  after it, auto-apply and rules ignore events so as not to loop.
+- Confirmation: for `ApplyReason.manualMenu`, `.hotkey`, `.settings` — if the plan changes
+  modes or turns displays off, apply the modes with `.forSession` and show
+  `PendingChange`; "Keep" re-applies the modes with `.permanently`; "Revert" or
+  a timeout — the reverse plan from the "before" snapshot. For `.rule`, `.autoApply`, `.launch` —
+  no confirmation, straight to `.permanently`.
 
-### 5.6 Источники событий (`Triggers/`)
+### 5.6 Event sources (`Triggers/`)
 
-- `DisplaySetSource` — из `DisplayInventory` (смена `DisplaySetSignature`).
-- `LidSource` — уведомления IOKit об изменении `AppleClamshellState`: интерес к
-  `IOPMrootDomain` через `IOServiceAddInterestNotification` и сообщение
-  `kIOPMMessageClamshellStateChange`; плюс сверка состояния при каждом событии инвентаря
-  (на случай пропуска).
+- `DisplaySetSource` — from `DisplayInventory` (a change of `DisplaySetSignature`).
+- `LidSource` — IOKit notifications of `AppleClamshellState` changes: interest in
+  `IOPMrootDomain` via `IOServiceAddInterestNotification` and the
+  `kIOPMMessageClamshellStateChange` message; plus reconciling the state at every inventory
+  event (in case one is missed).
 - `PowerSourceSource` — `IOPSNotificationCreateRunLoopSource` +
   `IOPSGetProvidingPowerSourceType`.
-- `WakeSource` — `NSWorkspace.didWakeNotification` (в приложении) пробрасывается в
-  DisplayCore через протокол `EventSource`.
-- `AppLaunchSource` — однократно при старте.
+- `WakeSource` — `NSWorkspace.didWakeNotification` (in the app) forwarded into
+  DisplayCore via the `EventSource` protocol.
+- `AppLaunchSource` — once at startup.
 
-### 5.7 Движок правил (`Triggers/TriggerEngine.swift`, чистый код)
+### 5.7 Rule engine (`Triggers/TriggerEngine.swift`, pure code)
 
-- Вход: событие + снимок + профили + правила + состояние (последние срабатывания).
-- Выход: какой профиль применить или ничего.
-- Приоритет: явное правило для события (с выполненным условием) → для
-  `displaySetChanged` — лучший `autoApply` профиль с `.exact` совпадением (при нескольких —
-  последний применённый вручную, затем самый свежий по `updatedAt`).
-- Задержка `autoApplyDelaySeconds` (1,5 с) после последнего события, чтобы macOS закончила
-  свою перенастройку.
-- Защита от циклов: одно и то же правило не чаще раза в 5 с; события во время применения
-  игнорируются.
+- Input: event + snapshot + profiles + rules + state (recent firings).
+- Output: which profile to apply, or nothing.
+- Priority: an explicit rule for the event (with a satisfied condition) → for
+  `displaySetChanged` — the best `autoApply` profile with an `.exact` match (if there are several —
+  the last one applied manually, then the most recent by `updatedAt`).
+- `autoApplyDelaySeconds` (1.5 s) delay after the last event so macOS finishes
+  its own reconfiguration.
+- Loop protection: the same rule no more than once in 5 s; events during an application
+  are ignored.
 
-### 5.8 Меню
+### 5.8 Menu
 
-- Раздел «Профили»: список, текущий отмечен (если снимок совпадает с профилем по
-  `ProfileVerifier`), применение по клику (`ApplyReason.manualMenu`, с подтверждением по
-  правилу выше).
-- «Сохранить текущее как профиль…» — маленькое окно с именем и флажками
-  «включать яркость», «автоприменение». Имя по умолчанию собирает приложение (локализуемая
-  строка), DisplayCore отдаёт только список дисплеев.
-- Переключатель «Автоприменение профилей» (`autoApplyEnabled`, глобальная пауза для
-  автоприменения и правил).
+- The "Profiles" section: a list, the current one marked (if the snapshot matches a profile per
+  `ProfileVerifier`), apply on click (`ApplyReason.manualMenu`, with confirmation per
+  the rule above).
+- "Save Current as Profile…" — a small window with a name and checkboxes
+  "include brightness", "auto-apply". The default name is assembled by the app (a localizable
+  string); DisplayCore returns only the list of displays.
+- The "Auto-apply profiles" toggle (`autoApplyEnabled`, a global pause for
+  auto-apply and rules).
 
-## Тесты
+## Tests
 
-- `ProfileCaptureTests`: снимок трёх дисплеев → профиль; относительные координаты.
-- `DisplayMatcherTests`: все случаи из `data-model.md`.
-- `ProfilePlannerTests`: порядок шагов; пустой план для уже применённого; выключение
-  встроенного последним; включение перед настройкой; пересчёт координат после смены
-  режима; отказ, если итог без дисплеев.
-- `ArrangementMathTests`: главный в (0, 0); прилипание; отсутствие перекрытий;
-  вертикальная раскладка.
-- `TriggerEngineTests`: приоритет правил, задержка, защита от циклов, условия.
-- `ProfileStoreTests`: кодирование туда-обратно (форма JSON совпадает с примером в
-  `data-model.md`, даты ISO 8601, `Point` как объект), механизм миграции на синтетической
-  «версии 0», будущая версия → только чтение, повреждённый файл → восстановление из `.bak`.
-- `ProfilePlannerTests` дополнить: частичный профиль (только яркость) не порождает шагов
-  конфигурации; стадийность при включении отключённого дисплея с новым ID;
-  `PowerGuard` отклоняет план, после которого нет включённых дисплеев.
-- `ApplyCoordinatorTests`: какие причины требуют подтверждения; подавление событий во время
-  применения и 2 с после.
+- `ProfileCaptureTests`: snapshot of three displays → profile; relative coordinates.
+- `DisplayMatcherTests`: all cases from `data-model.md`.
+- `ProfilePlannerTests`: step order; empty plan for an already-applied profile; turning the
+  built-in display off last; enabling before configuring; coordinate recomputation after a mode
+  change; refusal if the result has no displays.
+- `ArrangementMathTests`: main display at (0, 0); snapping; no overlaps;
+  vertical arrangement.
+- `TriggerEngineTests`: rule priority, delay, loop protection, conditions.
+- `ProfileStoreTests`: round-trip encoding (the JSON shape matches the example in
+  `data-model.md`, ISO 8601 dates, `Point` as an object), the migration mechanism on a synthetic
+  "version 0", a future version → read-only, a corrupted file → restore from `.bak`.
+- Extend `ProfilePlannerTests`: a partial profile (brightness only) produces no configuration
+  steps; staging when enabling a disabled display with a new ID;
+  `PowerGuard` rejects a plan after which no displays remain enabled.
+- `ApplyCoordinatorTests`: which reasons require confirmation; event suppression during an
+  application and 2 s after.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- [ ] **[пользователь]** Сохранил профиль «два LG + встроенный выключен», изменил
-      раскладку вручную, применил профиль из меню — всё вернулось, включая яркость.
-- [ ] **[пользователь]** Отключил один LG и подключил обратно — профиль с `autoApply`
-      применился сам за ≤ 3 с.
-- [ ] **[пользователь]** Правило «крышка открыта → профиль X» срабатывает.
-- [ ] **[пользователь]** Правило «питание от батареи → яркость 50 %» (частичный профиль)
-      срабатывает и не трогает раскладку.
-- [ ] Применение профиля не вызывает повторного автоприменения (по логу).
-- [ ] Неоднозначный профиль не применяется автоматически, пользователь видит причину.
+- [ ] **[user]** Saved a profile "two LGs + built-in off", changed
+      the arrangement manually, applied the profile from the menu — everything came back, including brightness.
+- [ ] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
+      applied itself within ≤ 3 s.
+- [ ] **[user]** The rule "lid opened → profile X" fires.
+- [ ] **[user]** The rule "running on battery → brightness 50 %" (partial profile)
+      fires and does not touch the arrangement.
+- [ ] Applying a profile does not trigger another auto-apply (per the log).
+- [ ] An ambiguous profile is not applied automatically; the user sees the reason.
 
-## Подводные камни
+## Gotchas
 
-- macOS хранит свою раскладку для каждого набора мониторов и восстанавливает её при
-  подключении — отсюда задержка и проверка с повтором.
-- Координаты в CoreGraphics — в точках, ось Y вниз от верхнего левого угла главного;
-  у NSScreen ось Y вверх. В модели — только координаты CoreGraphics.
-- Зеркалирование и выключение одного и того же дисплея в одном профиле взаимоисключающие:
-  валидация профиля при сохранении.
+- macOS stores its own arrangement for each set of monitors and restores it on
+  reconnect — hence the delay and the check-with-retry.
+- Coordinates in CoreGraphics are in points, the Y axis pointing down from the top-left corner of the main
+  display; on NSScreen the Y axis points up. The model uses CoreGraphics coordinates only.
+- Mirroring and turning off the same display in one profile are mutually exclusive:
+  profile validation on save.
