@@ -1,0 +1,13 @@
+# Real `EDID UUID` IORegistry strings from the dev machine's two LG HDR 4K
+# monitors (macOS 27.3, 2026-12-22), captured with `ioreg -rc IOMobileFramebufferShim`.
+# Safe to commit: both monitors keep the EDID serial field (bytes 12-15) zero, so
+# these strings carry no serial numbers.
+#
+# Layout: EDID bytes 8..23 — vendor (BE), product (LE), serial u32 (=0),
+# week/year (0x0B=11, 0x1E=2020), EDID version (01 04).
+#
+# USB-C (DP Alt Mode, dispext0, CG id 0x4, transport type 1):
+1E6D0777-0000-0000-0B1E-0104B53C2278
+#
+# HDMI (dispext1, CG id 0x2, transport type 3, kDisplayTransportType=3, IODisplayIsHDMISink=1):
+1E6D0677-0000-0000-0B1E-0103803C2278

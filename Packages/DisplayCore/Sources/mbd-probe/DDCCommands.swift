@@ -2,9 +2,14 @@ import CoreGraphics
 import DisplayCore
 import Foundation
 
-/// Pause between a DDC write and the read that follows it (ddc.md: 40–50 ms;
-/// phase-1 spike tunes it down). `DDCChannel` replaces fixed pauses in phase 4.
-private let ddcPauseMicroseconds: UInt32 = 50_000
+/// Timing/retry policy mirroring the known-good MonitorControl arm64 path (phase-1 spike,
+/// see docs/reference/ddc.md): request written twice, 50 ms before the reply read, whole
+/// attempt repeated up to 5 times on checksum failure. `DDCChannel` owns this in phase 4.
+private let ddcWritePauseMicroseconds: UInt32 = 10_000
+private let ddcReadPauseMicroseconds: UInt32 = 50_000
+private let ddcRetryPauseMicroseconds: UInt32 = 20_000
+private let ddcWriteCycles = 2
+private let ddcAttempts = 5
 
 @MainActor
 func ddcCommand(system: CGDisplaySystem, registry: IORegistryReader, arguments: [String]) -> Int32 {
@@ -53,6 +58,33 @@ private func openTransport(system: CGDisplaySystem, registry: IORegistryReader,
     return transport
 }
 
+/// Sends a GetFeatureRequest (twice, then reads the reply), retrying up to
+/// [ddcAttempts] times, like MonitorControl's arm64 path. Returns the raw last reply.
+@MainActor
+private func getFeature(_ transport: IOAVServiceTransport, vcp: UInt8) -> [UInt8] {
+    var lastRaw: [UInt8] = []
+    for attempt in 1...ddcAttempts {
+        do {
+            let request = DDCPacket.getFeatureRequest(vcp: vcp)
+            for _ in 0..<ddcWriteCycles {
+                try transport.write(request)
+                usleep(ddcWritePauseMicroseconds)
+            }
+            usleep(ddcReadPauseMicroseconds)
+            lastRaw = try transport.read(count: 11)
+            if case .success = DDCPacket.parseGetReply(lastRaw, expectedVCP: vcp) {
+                if attempt > 1 { print("(succeeded on attempt \(attempt))") }
+                return lastRaw
+            }
+        } catch {
+            FileHandle.standardError.write(Data("attempt \(attempt) failed: \(error)\n".utf8))
+        }
+        usleep(ddcRetryPauseMicroseconds)
+    }
+    print("(all \(ddcAttempts) attempts failed)")
+    return lastRaw
+}
+
 @MainActor
 private func ddcGet(system: CGDisplaySystem, registry: IORegistryReader, arguments: [String]) -> Int32 {
     guard arguments.count == 2,
@@ -61,22 +93,16 @@ private func ddcGet(system: CGDisplaySystem, registry: IORegistryReader, argumen
         return fail("usage: mbd-probe ddc get <id> <vcp>")
     }
     guard let transport = openTransport(system: system, registry: registry, id: id) else { return 1 }
-    do {
-        try transport.write(DDCPacket.getFeatureRequest(vcp: vcp))
-        usleep(ddcPauseMicroseconds)
-        let raw = try transport.read(count: 11)
-        print("reply: \(hexString(raw))")
-        switch DDCPacket.parseGetReply(raw, expectedVCP: vcp) {
-        case .success(let reply):
-            print(String(format: "VCP 0x%02X: current=%d max=%d type=%@",
-                         reply.vcp, reply.current, reply.max, reply.isMomentary ? "momentary" : "settable"))
-        case .failure(let error):
-            print("parse error: \(error)")
-            return 3
-        }
+    let raw = getFeature(transport, vcp: vcp)
+    print("reply: \(hexString(raw))")
+    switch DDCPacket.parseGetReply(raw, expectedVCP: vcp) {
+    case .success(let reply):
+        print(String(format: "VCP 0x%02X: current=%d max=%d type=%@",
+                     reply.vcp, reply.current, reply.max, reply.isMomentary ? "momentary" : "settable"))
         return 0
-    } catch {
-        return fail("ddc read failed: \(error)")
+    case .failure(let error):
+        print("parse error: \(error)")
+        return 3
     }
 }
 
@@ -93,22 +119,18 @@ private func ddcSet(system: CGDisplaySystem, registry: IORegistryReader, argumen
     do {
         let request = DDCPacket.setFeatureRequest(vcp: vcp, value: value)
         print("write: \(hexString(request))")
-        try transport.write(request)
-        usleep(ddcPauseMicroseconds)
+        for _ in 0..<ddcWriteCycles {
+            try transport.write(request)
+            usleep(ddcWritePauseMicroseconds)
+        }
     } catch {
         return fail("ddc write failed: \(error)")
     }
     // Read back so the spike sees whether the monitor accepted the value.
-    do {
-        try transport.write(DDCPacket.getFeatureRequest(vcp: vcp))
-        usleep(ddcPauseMicroseconds)
-        let raw = try transport.read(count: 11)
-        print("readback: \(hexString(raw))")
-        if case .success(let reply) = DDCPacket.parseGetReply(raw, expectedVCP: vcp) {
-            print(String(format: "VCP 0x%02X now %d/%d", vcp, reply.current, reply.max))
-        }
-        return 0
-    } catch {
-        return fail("write sent, read-back failed: \(error)")
+    let raw = getFeature(transport, vcp: vcp)
+    print("readback: \(hexString(raw))")
+    if case .success(let reply) = DDCPacket.parseGetReply(raw, expectedVCP: vcp) {
+        print(String(format: "VCP 0x%02X now %d/%d", vcp, reply.current, reply.max))
     }
+    return 0
 }
