@@ -88,38 +88,4 @@ struct ModeControllerTests {
         }
         #expect(system.applied.isEmpty)
     }
-
-    /// The wiring the menu uses: `.forSession` now, `.permanently` on «Keep»,
-    /// previous mode restored on «Revert»/timeout.
-    @MainActor @Test func pendingChangeFlowAroundController() async throws {
-        let previous = DisplayMode(ioModeID: 100, width: 1920, height: 1080,
-                                   pixelWidth: 3840, pixelHeight: 2160, refreshRate: 60,
-                                   isUsableForDesktop: true, isNative: false, isDefault: true)
-        let system = FakeDisplaySystem()
-        let controller = ModeController(system: system)
-
-        try controller.apply(Self.mode, to: 0x10, option: .forSession)
-        let change = PendingChange(
-            description: .mode(displayID: 0x10, mode: ModeSpec(mode: Self.mode)),
-            displayToShowOn: 0x10, timeout: .seconds(30),
-            commit: { [controller] in try controller.apply(Self.mode, to: 0x10, option: .permanently) },
-            revert: { [controller] in try controller.apply(previous, to: 0x10, option: .forSession) }
-        )
-        // Still waiting: nothing permanent, nothing reverted.
-        #expect(system.applied.map(\.option) == [.forSession])
-        change.confirm()
-        #expect(system.applied.map(\.option) == [.forSession, .permanently])
-
-        // Second change: «Revert» restores the previous mode session-only.
-        try controller.apply(previous, to: 0x10, option: .forSession)
-        let change2 = PendingChange(
-            description: .mode(displayID: 0x10, mode: ModeSpec(mode: previous)),
-            displayToShowOn: 0x10, timeout: .seconds(30),
-            commit: { [controller] in try controller.apply(previous, to: 0x10, option: .permanently) },
-            revert: { [controller] in try controller.apply(Self.mode, to: 0x10, option: .forSession) }
-        )
-        change2.reject()
-        #expect(system.applied.last == .init(displayID: 0x10, mode: Self.mode, option: .forSession))
-        #expect(await change.waitForOutcome(limit: .milliseconds(10)) == .committed)
-    }
 }

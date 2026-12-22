@@ -10,19 +10,31 @@ import Observation
 final class AppModel {
     /// Latest inventory snapshot; updated through the hub at `.ui` priority.
     private(set) var snapshot = SystemSnapshot.empty
+    /// Panel for the change currently awaiting Keep/Revert (phase 2).
+    let confirmPanel = ConfirmChangePanelController()
 
     private let inventory: DisplayInventory
+    private let modeController: ModeController
     private var subscription: SubscriptionToken?
 
     init() {
-        inventory = DisplayInventory(system: CGDisplaySystem())
+        let system = CGDisplaySystem()
+        inventory = DisplayInventory(system: system)
+        modeController = ModeController(system: system)
     }
 
     /// Called from the app delegate once the app finished launching.
     func start() {
         guard subscription == nil else { return }
         subscription = inventory.hub.subscribe(.ui) { [weak self] change in
-            self?.snapshot = change.current
+            guard let self else { return }
+            self.snapshot = change.current
+            // Display disappeared while awaiting confirmation: nothing to revert on
+            // (docs/phases/02-modes.md, task 2.3).
+            if let pending = PendingChange.current,
+               change.current.display(pending.displayToShowOn) == nil {
+                pending.cancelWithoutRevert()
+            }
         }
         inventory.start()
     }
@@ -30,6 +42,30 @@ final class AppModel {
     /// Manual refresh from the menu («Обновить»); event-driven refresh keeps running anyway.
     func refresh() {
         inventory.refresh()
+    }
+
+    /// Manual mode switch from the menu (docs/phases/02-modes.md, 2.2/2.3): apply
+    /// `.forSession` so an unconfirmed change is forgotten, then wait for Keep/Revert.
+    func applyMode(_ mode: DisplayMode, to display: DisplayState) {
+        guard let previous = display.currentMode, previous != mode else { return }
+        do {
+            try modeController.apply(mode, to: display.id, option: .forSession)
+        } catch {
+            Log.modes.error("Menu mode apply rejected: \(String(describing: error), privacy: .public)")
+            return
+        }
+        let change = PendingChange(
+            description: .mode(displayID: display.id, mode: ModeSpec(mode: mode)),
+            displayToShowOn: display.id,
+            timeout: .seconds(15),
+            commit: { [modeController] in
+                try modeController.apply(mode, to: display.id, option: .permanently)
+            },
+            revert: { [modeController] in
+                try modeController.apply(previous, to: display.id, option: .forSession)
+            }
+        )
+        confirmPanel.present(change)
     }
 
     /// Display name chain (task 1.3): system localized name → EDID product name →

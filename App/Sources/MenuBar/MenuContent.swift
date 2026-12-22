@@ -94,7 +94,7 @@ struct MenuContent: View {
 private struct DisplaySection: View {
     @Environment(AppModel.self) private var model
     let display: DisplayState
-    @State private var modesExpanded = false
+    @State private var showAllModes = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -129,7 +129,13 @@ private struct DisplaySection: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
-            modesList
+            if display.powerState == .on {
+                HStack(spacing: 8) {
+                    resolutionMenu
+                    refreshMenu
+                }
+                .fixedSize()
+            }
         }
         .padding(10)
     }
@@ -170,42 +176,108 @@ private struct DisplaySection: View {
 
     // MARK: - Modes
 
-    /// Desktop-usable modes plus the current one; HDMI/VFCMT variants that the system
-    /// marks unusable for the desktop only bloat the list.
-    private var listedModes: [DisplayMode] {
-        display.availableModes.filter { $0.isUsableForDesktop || $0 == display.currentMode }
+    /// Catalog rebuilt per render: a few hundred mode entries sort in microseconds,
+    /// caching would only invalidate against the snapshot anyway.
+    private var catalog: ModeCatalog {
+        ModeCatalog(modes: display.availableModes, current: display.currentMode)
     }
 
     @ViewBuilder
-    private var modesList: some View {
-        let modes = listedModes
-        if !modes.isEmpty {
-            DisclosureGroup(isExpanded: $modesExpanded) {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(sorted(modes), id: \.self) { mode in
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark")
-                                .font(.caption)
-                                .opacity(mode == display.currentMode ? 1 : 0)
-                            Text(ModeText.describe(mode))
-                                .font(.callout.monospacedDigit())
+    private var resolutionMenu: some View {
+        let groups = catalog.visibleGroups(showAll: showAllModes)
+        if !groups.isEmpty {
+            Menu {
+                ForEach(groups) { group in
+                    Button {
+                        if let mode = preferredMode(in: group) {
+                            model.applyMode(mode, to: display)
+                        }
+                    } label: {
+                        Label {
+                            Text(groupLabel(group))
+                        } icon: {
+                            if group.isCurrent {
+                                Image(systemName: "checkmark.circle.fill")
+                            } else if group.isNative {
+                                Image(systemName: "star.fill")
+                            }
                         }
                     }
                 }
-                .padding(.top, 2)
+                Divider()
+                Button(showAllModes ? "Show Fewer Modes" : "Show All Modes") {
+                    showAllModes.toggle()
+                }
             } label: {
-                Text(String(format: NSLocalizedString("Modes (%lld)", comment: "section header"),
-                            modes.count))
-                    .font(.callout)
+                Text("Resolution")
             }
         }
     }
 
-    /// Bigger modes first; same size — higher refresh rate first.
-    private func sorted(_ modes: [DisplayMode]) -> [DisplayMode] {
-        modes.sorted {
-            ($0.width * $0.height, $0.refreshRate) > ($1.width * $1.height, $1.refreshRate)
+    @ViewBuilder
+    private var refreshMenu: some View {
+        if let current = display.currentMode {
+            let key = ResolutionKey(width: current.width, height: current.height,
+                                    isHiDPI: current.isHiDPI)
+            let rates = catalog.refreshRates(for: key)
+            if rates.count > 1 {
+                Menu {
+                    ForEach(rates, id: \.self) { rate in
+                        Button {
+                            apply(rate: rate, key: key)
+                        } label: {
+                            Label {
+                                Text(rateLabel(rate, top: rates.first ?? 0))
+                            } icon: {
+                                Image(systemName: abs(rate - current.refreshRate) < 0.5
+                                      ? "checkmark.circle.fill" : "circle")
+                            }
+                        }
+                    }
+                } label: {
+                    Text("Refresh Rate")
+                }
+            }
         }
+    }
+
+    /// Keep the current refresh rate when the resolution offers it (±0.5 Hz),
+    /// otherwise take the fastest (groups are sorted descending).
+    private func preferredMode(in group: ResolutionGroup) -> DisplayMode? {
+        guard let current = display.currentMode else { return group.modes.first }
+        let same = group.modes.min {
+            abs($0.refreshRate - current.refreshRate) < abs($1.refreshRate - current.refreshRate)
+        }
+        if let same, abs(same.refreshRate - current.refreshRate) <= 0.5 { return same }
+        return group.modes.first
+    }
+
+    private func apply(rate: Double, key: ResolutionKey) {
+        guard let group = catalog.groups.first(where: { $0.key == key }) else { return }
+        guard let mode = group.modes.min(by: {
+            abs($0.refreshRate - rate) < abs($1.refreshRate - rate)
+        }), abs(mode.refreshRate - rate) <= 0.5 else { return }
+        model.applyMode(mode, to: display)
+    }
+
+    private func groupLabel(_ group: ResolutionGroup) -> String {
+        var label = "\(group.key.width) × \(group.key.height)"
+        if group.key.isHiDPI { label += " · HiDPI" }
+        if group.isDefault {
+            label += " · " + NSLocalizedString("Recommended", comment: "resolution menu")
+        }
+        return label
+    }
+
+    /// The built-in ProMotion panel: the top rate gets the system's «ProMotion» hint
+    /// (docs/phases/02-modes.md, task 2.4); CG exposes no adaptive pseudo-mode, so
+    /// 120 stays a fixed rate with a label.
+    private func rateLabel(_ rate: Double, top: Double) -> String {
+        let base = ModeText.describe(refreshRate: rate)
+        if display.identity.isBuiltin, rate == top, rate >= 100 {
+            return String(format: NSLocalizedString("%@ (ProMotion)", comment: "refresh menu"), base)
+        }
+        return base
     }
 }
 
@@ -219,7 +291,15 @@ enum ModeText {
         return text
     }
 
-    private static func describe(refreshRate rate: Double) -> String {
+    /// Stored-mode line for the confirmation panel.
+    static func describe(mode: ModeSpec) -> String {
+        var text = "\(mode.width) × \(mode.height)"
+        if mode.pixelWidth > mode.width { text += " HiDPI" }
+        text += " · " + describe(refreshRate: mode.refreshRate)
+        return text
+    }
+
+    static func describe(refreshRate rate: Double) -> String {
         let rounded = rate.rounded()
         return abs(rate - rounded) < 0.05 ? "\(Int(rounded)) Hz" : String(format: "%.2f Hz", rate)
     }
