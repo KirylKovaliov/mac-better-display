@@ -135,11 +135,15 @@ public struct ResolutionGroup: Sendable, Identifiable {
 ```swift
 @MainActor
 public final class PendingChange {
+    public private(set) static var current: PendingChange?   // активное ожидание; панель наблюдает
     public init(description: ChangeDescription, displayToShowOn: CGDirectDisplayID,
-                timeout: Duration, commit: @escaping () throws -> Void, revert: @escaping () throws -> Void)
+                timeout: Duration, commit: @escaping @MainActor () throws -> Void,
+                revert: @escaping @MainActor () throws -> Void)
     public func confirm()          // вызывает commit (например, повторное применение с .permanently)
     public func reject()           // вызывает revert
+    public func cancelWithoutRevert()  // прекратить ожидание без действий (например, дисплей исчез)
     public var remaining: Duration { get }
+    public func waitForOutcome(limit: Duration = .seconds(5)) async -> Outcome
 }
 ```
 
