@@ -42,6 +42,10 @@ final class AppModel {
         }
         let productName = display.identity.productName
         if !productName.isEmpty { return productName }
+        // The built-in panel has no EDID ProductName; a generic id would look broken.
+        if display.identity.isBuiltin {
+            return NSLocalizedString("Built-in Display", comment: "fallback display name")
+        }
         return String(format: NSLocalizedString("Display %@", comment: "fallback display name"),
                       "0x" + String(display.id, radix: 16, uppercase: true))
     }
