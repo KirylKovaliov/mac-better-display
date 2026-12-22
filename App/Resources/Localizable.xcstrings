@@ -11,6 +11,16 @@
         }
       }
     },
+    "Built-in Display" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенный дисплей"
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "ru" : {

@@ -8,11 +8,12 @@ struct MenuContent: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
     @State private var diagnosticsCopied = false
+    @State private var listContentHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     let displays = model.snapshot.displays
                     if displays.isEmpty {
                         Text("No displays found")
@@ -24,8 +25,18 @@ struct MenuContent: View {
                         if index < displays.count - 1 { Divider() }
                     }
                 }
+                // A MenuBarExtra(.window) window sizes itself to the content's ideal height,
+                // and a ScrollView reports an ideal height of zero: with `.frame(maxHeight:)`
+                // alone the list collapsed and only the action buttons were visible. Measure
+                // the content and give the scroll view an explicit height capped at 600 pt
+                // (4K panels expose dozens of modes).
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { height in
+                    listContentHeight = height
+                }
             }
-            .frame(maxHeight: 600)     // 4K panels expose dozens of modes
+            .frame(height: min(max(listContentHeight, 24), 600))
             Divider()
             actions
                 .padding(8)
@@ -159,9 +170,15 @@ private struct DisplaySection: View {
 
     // MARK: - Modes
 
+    /// Desktop-usable modes plus the current one; HDMI/VFCMT variants that the system
+    /// marks unusable for the desktop only bloat the list.
+    private var listedModes: [DisplayMode] {
+        display.availableModes.filter { $0.isUsableForDesktop || $0 == display.currentMode }
+    }
+
     @ViewBuilder
     private var modesList: some View {
-        let modes = display.availableModes
+        let modes = listedModes
         if !modes.isEmpty {
             DisclosureGroup(isExpanded: $modesExpanded) {
                 VStack(alignment: .leading, spacing: 2) {
