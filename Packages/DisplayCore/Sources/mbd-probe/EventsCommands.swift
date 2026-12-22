@@ -6,6 +6,7 @@ import Foundation
 @MainActor
 func eventsCommand(registry: IORegistryReader) -> Int32 {
     print("Watching display reconfiguration, lid and power events. Ctrl-C to stop.")
+    _ = NSApplication.shared  // NSWorkspace observers need AppKit machinery in a CLI
 
     CGDisplayRegisterReconfigurationCallback({ displayID, flags, _ in
         print("\(timestamp()) display 0x\(String(displayID, radix: 16)): \(describe(flags))")

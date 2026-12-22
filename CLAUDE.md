@@ -12,12 +12,14 @@ DDC, модель данных, внутренние протоколы `core-ap
 
 ## Текущее состояние
 
-Этап 0 выполнен (ветка `phase-0-setup`, accepted): генерируемый XcodeGen-проект, пакет
-`Packages/DisplayCore` (Support: `Log`, `PrivateSymbols`, `AppSettings`; заготовка
-`Inventory/` из старого каркаса; `mbd-probe help`), каркас приложения в строке меню,
-скрипты сборки/теста, тесты зелёные. Корневые `Package.swift` и `Sources/` удалены.
+Этап 1 выполнен (ветка `phase-1-inventory-and-spikes`): инвентарь со стабильной
+идентичностью, SnapshotHub, debounce-обновление по событиям, PowerGuard, `mbd-probe`
+(displays/modes/ddc/power/brightness/events/keys), меню только для чтения — принято
+пользователем. DDC/HDMI подтверждён на железе (двойная запись запроса + повторы),
+результаты разведки — в `hardware.md`; отложенные спаки (медиаклавиши — перед этапом 6,
+отключение экранов — начало этапа 3) — в `PLAN.md`, раздел «Отложенные задачи».
 Подпись пока ad-hoc: `Config/Local.xcconfig` с Team ID не создан.
-Следующий шаг: [этап 1](docs/phases/01-inventory-and-spikes.md).
+Следующий шаг: [этап 2](docs/phases/02-modes.md).
 
 Обновляйте этот раздел в конце каждого этапа: какой этап закончен, что дальше.
 
