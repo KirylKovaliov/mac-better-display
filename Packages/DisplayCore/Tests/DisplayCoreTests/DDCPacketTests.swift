@@ -95,4 +95,44 @@ struct DDCPacketTests {
         badChecksum[10] ^= 0xFF
         #expect(failure(DDCPacket.parseGetReply(badChecksum, expectedVCP: 0x10)) == .malformedReply)
     }
+
+    // MARK: - Live captures (LG HDR 4K, dev machine; Fixtures/ddc/lg-hdr-4k.hex)
+
+    @Test("Live brightness 100/100 reply parses byte-for-byte")
+    func parsesLiveBrightnessReply() throws {
+        let live: [UInt8] = [0x6E, 0x88, 0x02, 0x00, 0x10, 0x00, 0x00, 0x64, 0x00, 0x64, 0xA4]
+        let parsed = try DDCPacket.parseGetReply(live, expectedVCP: 0x10).get()
+        #expect(parsed == DDCPacket.GetReply(vcp: 0x10, isMomentary: false, max: 100, current: 100))
+    }
+
+    @Test("Live power-mode reply is momentary with max 5")
+    func parsesLivePowerModeReply() throws {
+        let live: [UInt8] = [0x6E, 0x88, 0x02, 0x00, 0xD6, 0x01, 0x00, 0x05, 0x00, 0x01, 0x67]
+        let parsed = try DDCPacket.parseGetReply(live, expectedVCP: 0xD6).get()
+        #expect(parsed.isMomentary)
+        #expect(parsed.max == 5)
+        #expect(parsed.current == 1)
+    }
+
+    @Test("Live input-source reply carries the list max and ML value")
+    func parsesLiveInputSourceReply() throws {
+        let live: [UInt8] = [0x6E, 0x88, 0x02, 0x00, 0x60, 0x00, 0x00, 0x12, 0x00, 0x11, 0xD7]
+        let parsed = try DDCPacket.parseGetReply(live, expectedVCP: 0x60).get()
+        #expect(parsed.max == 18)
+        #expect(parsed.current == 0x11)
+    }
+
+    @Test("Live SetFeature brightness 60 matches generated request")
+    func generatesLiveSetRequest() {
+        #expect(DDCPacket.setFeatureRequest(vcp: 0x10, value: 60)
+            == [0x84, 0x03, 0x10, 0x00, 0x3C, 0x94])
+    }
+
+    @Test("Bus-floating noise reply from a single-write request is rejected")
+    func rejectsLiveNoiseReply() {
+        // Seen when the GetFeatureRequest was written only once: the monitor never
+        // acknowledged and the bus read back as 0x20 (pulled high).
+        let noise: [UInt8] = [0x6E, 0x80, 0xBE, 0x00, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20]
+        #expect(failure(DDCPacket.parseGetReply(noise, expectedVCP: 0x10)) != nil)
+    }
 }
