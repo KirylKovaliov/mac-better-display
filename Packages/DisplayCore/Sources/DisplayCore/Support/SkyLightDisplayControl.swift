@@ -15,5 +15,10 @@ struct SkyLightDisplayControl: Sendable {
                                          as: ConfigureEnabledFn.self)
     }
 
+    /// Test seam: a pre-baked (or missing) symbol without touching dlopen.
+    init(configureEnabled: ConfigureEnabledFn?) {
+        self.configureEnabled = configureEnabled
+    }
+
     var isAvailable: Bool { configureEnabled != nil }
 }

@@ -15,6 +15,9 @@ public final class DisplayInventory {
 
     private let system: any DisplaySystem
     private let registry: any IORegistryReading
+    /// Displays we switched off ourselves join the snapshot through this registry
+    /// (docs/phases/03-builtin-power.md, task 3.3); nil in tests without power state.
+    private let disabledDisplays: (any DisabledDisplayRegistry)?
     private let coalescer: ReconfigurationCoalescer<ContinuousClock>
     private var refreshTask: Task<Void, Never>?
     private var isCallbackRegistered = false
@@ -22,9 +25,11 @@ public final class DisplayInventory {
     private var lastSetSignature: DisplaySetSignature?
     private var lastMainDisplayID: CGDirectDisplayID?
 
-    public init(system: any DisplaySystem, registry: any IORegistryReading = IORegistryReader()) {
+    public init(system: any DisplaySystem, registry: any IORegistryReading = IORegistryReader(),
+                disabledDisplays: (any DisabledDisplayRegistry)? = nil) {
         self.system = system
         self.registry = registry
+        self.disabledDisplays = disabledDisplays
         self.coalescer = ReconfigurationCoalescer(delay: Self.debounceWindow, clock: .init())
     }
 
@@ -60,14 +65,31 @@ public final class DisplayInventory {
     // MARK: - Refresh
 
     public func refresh() {
-        let displays = system.onlineDisplayIDs().compactMap(makeState)
-        let next = SystemSnapshot(displays: displays,
-                                  lidClosed: registry.clamshellClosed() ?? false,
-                                  powerSource: registry.powerSource() ?? .ac,
-                                  capturedAt: .now)
+        var displays = system.onlineDisplayIDs().compactMap(makeState)
+        let lidClosed = registry.clamshellClosed() ?? false
+        let powerSource = registry.powerSource() ?? .ac
 
-        // Displays we disabled ourselves join the snapshot with .offSkyLight in phase 3
-        // (`DisabledDisplaysStore`); at this stage every display is .on.
+        // Displays we disabled ourselves (docs/phases/03-builtin-power.md, task 3.3):
+        // drop records the system invalidated, re-stamp the survivors and synthesize
+        // entries for the ones CG stopped listing — otherwise the menu and the watchdog
+        // could not see what to switch back on.
+        if let disabledDisplays {
+            let raw = SystemSnapshot(displays: displays, lidClosed: lidClosed,
+                                     powerSource: powerSource, capturedAt: .now)
+            disabledDisplays.reconcile(with: raw)
+            for record in disabledDisplays.records {
+                if let index = displays.firstIndex(where: { $0.identity == record.identity }) {
+                    disabledDisplays.updateDisplayID(displays[index].id, for: record.identity)
+                    displays[index].powerState = record.method
+                } else {
+                    displays.append(DisplayState(disabledRecord: record))
+                }
+            }
+        }
+
+        let next = SystemSnapshot(displays: displays, lidClosed: lidClosed,
+                                  powerSource: powerSource, capturedAt: .now)
+
         let signature = DisplaySetSignature(snapshot: next)
         if let lastSetSignature, lastSetSignature != signature {
             Log.inventory.info("Display set changed: \(lastSetSignature.description, privacy: .private) -> \(signature.description, privacy: .private)")

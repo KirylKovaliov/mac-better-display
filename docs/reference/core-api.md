@@ -189,14 +189,75 @@ public enum PowerState: String, Codable, Sendable {
     case offMirrorDim         // запасной путь: зеркало + яркость 0; для системы дисплей активен
 }
 
+extension PowerState {
+    /// Метод, породивший это состояние; `.on` → nil.
+    public var method: PowerMethod? { get }
+}
+
+public enum PowerMethod: String, Codable, Sendable, CaseIterable {
+    case auto, skyLight, mirrorDim
+}
+
 public enum PowerGuard {
     /// Чистая проверка итогового состояния: хотя бы один дисплей on и активен.
+    /// Плюс правило крышки: нельзя выключать встроенный с закрытой крышкой.
     public static func validate(final: [CGDirectDisplayID: PowerState], snapshot: SystemSnapshot) -> Result<Void, PowerError>
+}
+
+/// Реализации только исполняют; безопасность проверяет вызывающий до них.
+public protocol PowerControlling: AnyObject {
+    var isAvailable: Bool { get }
+    var method: PowerMethod { get }        // никогда .auto
+    func setEnabled(_ enabled: Bool, display: DisplayState, in snapshot: SystemSnapshot,
+                    saved: DisabledDisplayRecord?) throws
+    /// Заполнить данные восстановления (яркость) ДО выполнения.
+    func decorate(_ record: inout DisabledDisplayRecord, for display: DisplayState)
+}
+
+/// Координатор: метод, guard, реестр. Единственная точка входа для смены питания.
+public final class PowerController {
+    public enum Failure: Error, Equatable { case displayNotFound, noMethodAvailable,
+                                             guardFailed(PowerError), operationFailed }
+    public enum Unavailability: Equatable, Sendable { case noMethod, lidClosed, noOtherDisplay }
+    public func resolvedMethod() -> PowerMethod?         // nil — пути нет, UI гасит переключатель
+    public func disablingUnavailable(for:in:) -> Unavailability?   // причина для тултипа
+    @discardableResult
+    public func setEnabled(_ enabled: Bool, displayID: CGDirectDisplayID,
+                           in: SystemSnapshot) -> Result<Void, Failure>
+    @discardableResult public func rescueEnable(in: SystemSnapshot) -> Bool  // сторож: сначала встроенный
+    public func reenableAll(in: SystemSnapshot)          // выход / аварийный сброс
+}
+
+/// Реестр отключённых нами дисплеев (переживает перезапуск, ключ — DisplayIdentity).
+public protocol DisabledDisplayRegistry: AnyObject {
+    var records: [DisabledDisplayRecord] { get }
+    func record(for id: CGDirectDisplayID) -> DisabledDisplayRecord?
+    func record(matching identity: DisplayIdentity) -> DisabledDisplayRecord?
+    func add(_ record: DisabledDisplayRecord)
+    @discardableResult func remove(identity: DisplayIdentity) -> DisabledDisplayRecord?
+    func removeAll()
+    func updateDisplayID(_ id: CGDirectDisplayID, for identity: DisplayIdentity)
+    /// Сброс записей, которые система отменила (reboot, съехавшее зеркало).
+    func reconcile(with snapshot: SystemSnapshot)
+}
+// Реализация: DisabledDisplaysStore (UserDefaults). Синтетический DisplayState — init(disabledRecord:).
+
+public final class PowerWatchdog {
+    public init(hub:controller:registry:settings:refresh:)   // подписка .safety первым
+    public func start(); public func stop()
+    public func systemDidWake()      // приложение вызывает на NSWorkspace.didWakeNotification
+}
+
+public enum EmergencyReset {
+    public static func execute(controller: PowerController, modes: ModeController?,
+                               snapshot: SystemSnapshot)
 }
 ```
 
 `PowerGuard` ничего не выполняет: смену главного перед выключением планирует
-`PowerController` (или `ProfilePlanner`), используя `ArrangementMath.makeMain`.
+`SkyLightPowerController` через `ArrangementMath.makeMain` (кандидат — внешний,
+зеркальные ведомые пропускаются). Сторож не делает своего дебаунса: `DisplayInventory`
+уже объединяет всплески CG-колбэков в одно обновление на 300 мс.
 
 ## Геометрия
 

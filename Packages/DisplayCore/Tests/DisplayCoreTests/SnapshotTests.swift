@@ -82,44 +82,5 @@ struct SnapshotTests {
     }
 }
 
-struct PowerGuardTests {
-    private func snapshot(_ pairs: [(CGDirectDisplayID, Bool)]) -> SystemSnapshot {
-        SystemSnapshot(displays: pairs.map { id, active in
-            DisplayState(id: id,
-                         identity: DisplayIdentity(vendorID: 1, productID: id, serialNumber: id,
-                                                   alphanumericSerial: nil, uuid: nil, isBuiltin: false,
-                                                   productName: "", manufactureYear: nil,
-                                                   manufactureWeek: nil, portHint: nil),
-                         isOnline: true, isActive: active, powerState: .on, isMain: active,
-                         mirrorOf: nil, bounds: .zero, rotation: 0,
-                         currentMode: nil, availableModes: [])
-        }, capturedAt: .now)
-    }
-
-    private func isNoDisplays(_ result: Result<Void, PowerError>) -> Bool {
-        if case .failure(.wouldLeaveNoDisplays) = result { return true }
-        return false
-    }
-
-    @Test func turningOffOneOfTwoActivePasses() throws {
-        let current = snapshot([(1, true), (2, true)])
-        #expect(try PowerGuard.validate(final: [1: .on, 2: .offSkyLight], snapshot: current).get() == ())
-    }
-
-    @Test func turningOffTheOnlyActiveDisplayFails() {
-        let current = snapshot([(1, true), (2, false)])   // 2 is an inactive mirror slave
-        #expect(isNoDisplays(PowerGuard.validate(final: [1: .offSkyLight, 2: .on], snapshot: current)))
-    }
-
-    @Test func emptyFinalSetFails() {
-        let current = snapshot([(1, true)])
-        #expect(isNoDisplays(PowerGuard.validate(final: [:], snapshot: current)))
-        #expect(isNoDisplays(PowerGuard.validate(final: [1: .offMirrorDim], snapshot: current)))
-    }
-
-    @Test func newlyConnectedDisplayAssumedActive() throws {
-        // id 9 not in snapshot yet: must count as a lit display.
-        let current = snapshot([(1, true)])
-        #expect(try PowerGuard.validate(final: [1: .offSkyLight, 9: .on], snapshot: current).get() == ())
-    }
-}
+// `PowerGuardTests` moved to PowerGuardTests.swift in phase 3 (the power layer grew
+// enough tests for its own file; lid and mirror-dim cases added there).

@@ -84,11 +84,20 @@ struct ConfirmChangeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Keep This Mode?")
-                .font(.headline)
-            if case .mode(_, let mode) = change.description {
+            switch change.description {
+            case .mode(_, let mode):
+                Text("Keep This Mode?")
+                    .font(.headline)
                 Text(ModeText.describe(mode: mode))
                     .font(.body.monospacedDigit())
+            case .power(_, let name):
+                // docs/phases/03-builtin-power.md, task 3.5: «Встроенный экран выключен.
+                // Оставить? 15 с».
+                Text("Keep Display Off?")
+                    .font(.headline)
+                Text(name)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
             }
             Text("Reverting in \(secondsLeft) s")
                 .font(.callout.monospacedDigit())

@@ -6,6 +6,9 @@ import Foundation
 /// layout/profile cases with phases 5 and 7.
 public enum ChangeDescription: Sendable {
     case mode(displayID: CGDirectDisplayID, mode: ModeSpec)
+    /// A display was switched off and awaits Keep/Revert (phase 3). `name` is the
+    /// display name the app resolved — data for the panel, not a formatted UI string.
+    case power(displayID: CGDirectDisplayID, name: String)
 }
 
 /// One manual change awaiting «Keep»/«Revert»: applies `commit` on confirmation,

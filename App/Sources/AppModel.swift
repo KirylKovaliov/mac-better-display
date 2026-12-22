@@ -13,22 +13,41 @@ final class AppModel {
     /// Panel for the change currently awaiting Keep/Revert (phase 2).
     let confirmPanel = ConfirmChangePanelController()
 
+    let settings = AppSettings()
+    private(set) var hasDisabledDisplays = false
+
     private let inventory: DisplayInventory
     private let modeController: ModeController
+    private let powerStore: DisabledDisplaysStore
+    private let powerController: PowerController
+    private let watchdog: PowerWatchdog
     private var subscription: SubscriptionToken?
+    private var wakeObserver: NSObjectProtocol?
 
     init() {
         let system = CGDisplaySystem()
-        inventory = DisplayInventory(system: system)
+        powerStore = DisabledDisplaysStore(settings: settings)
+        let inv = DisplayInventory(system: system, disabledDisplays: powerStore)
+        inventory = inv
         modeController = ModeController(system: system)
+        powerController = PowerController(system: system, settings: settings, registry: powerStore)
+        watchdog = PowerWatchdog(hub: inv.hub, controller: powerController,
+                                 registry: powerStore, settings: settings) {
+            // The watchdog wants reality after an event (wake): force a fresh read.
+            inv.refresh()
+            return inv.snapshot
+        }
     }
 
     /// Called from the app delegate once the app finished launching.
     func start() {
         guard subscription == nil else { return }
+        // Watchdog subscribes first so `.safety` runs before `.ui` on every change.
+        watchdog.start()
         subscription = inventory.hub.subscribe(.ui) { [weak self] change in
             guard let self else { return }
             self.snapshot = change.current
+            self.hasDisabledDisplays = change.current.displays.contains { $0.powerState != .on }
             // Display disappeared while awaiting confirmation: nothing to revert on
             // (docs/phases/02-modes.md, task 2.3).
             if let pending = PendingChange.current,
@@ -37,11 +56,73 @@ final class AppModel {
             }
         }
         inventory.start()
+        observeWake()
+    }
+
+    /// Quit hook (`applicationWillTerminate`, docs/phases/03-builtin-power.md, task 3.6):
+    /// without the watchdog running, a disabled built-in could leave the user in the
+    /// dark after the externals are unplugged — re-enable on quit unless disabled.
+    func shutdown() {
+        watchdog.stop()
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
+        guard settings.bool(forKey: AppSettings.Key.reenableOnQuit, default: true) else { return }
+        powerController.reenableAll(in: snapshot)
+    }
+
+    /// Launch with Option held, menu item (docs/phases/03-builtin-power.md, task 3.5).
+    func emergencyReset() {
+        inventory.refresh()
+        EmergencyReset.execute(controller: powerController, modes: modeController,
+                               snapshot: inventory.snapshot)
+    }
+
+    // MARK: - Power (phase 3)
+
+    /// UI pre-check: `nil` when the built-in toggle is active.
+    func disablingBlock(for display: DisplayState) -> PowerController.Unavailability? {
+        powerController.disablingUnavailable(for: display, in: snapshot)
+    }
+
+    func setPower(_ display: DisplayState, enabled: Bool) {
+        if enabled {
+            _ = powerController.setEnabled(true, displayID: display.id, in: snapshot)
+            return
+        }
+        // Panel target: the display that stays lit — the current main external, then any
+        // lit external (the built-in itself may vanish from `NSScreen.screens`).
+        let external = snapshot.displays.first { $0.isMain && !$0.identity.isBuiltin && $0.isActive }
+            ?? snapshot.displays.first { !$0.identity.isBuiltin && $0.powerState == .on && $0.isActive }
+        guard case .success = powerController.setEnabled(false, displayID: display.id, in: snapshot)
+        else { return }
+        let change = PendingChange(
+            description: .power(displayID: display.id, name: displayName(for: display)),
+            displayToShowOn: external?.id ?? display.id,
+            timeout: .seconds(15),
+            commit: {},
+            revert: { [weak self] in
+                guard let self else { return }
+                _ = self.powerController.setEnabled(true, displayID: display.id, in: self.snapshot)
+            }
+        )
+        confirmPanel.present(change)
     }
 
     /// Manual refresh from the menu («Обновить»); event-driven refresh keeps running anyway.
     func refresh() {
         inventory.refresh()
+    }
+
+    /// Wake reconciliation (docs/phases/03-builtin-power.md, task 3.4).
+    private func observeWake() {
+        guard wakeObserver == nil else { return }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.watchdog.systemDidWake() }
+        }
     }
 
     /// Manual mode switch from the menu (docs/phases/02-modes.md, 2.2/2.3): apply

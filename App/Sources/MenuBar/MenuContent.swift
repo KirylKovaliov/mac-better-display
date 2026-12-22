@@ -69,6 +69,12 @@ struct MenuContent: View {
                 }
                 .keyboardShortcut(",", modifiers: .command)
                 Spacer()
+                // Always visible in this custom menu window (native menus would hide it
+                // behind Option; there is no menu bar here).
+                Button("Emergency Reset") {
+                    model.emergencyReset()
+                }
+                Spacer()
                 Button("Quit") {
                     NSApplication.shared.terminate(nil)
                 }
@@ -133,11 +139,53 @@ private struct DisplaySection: View {
                 HStack(spacing: 8) {
                     resolutionMenu
                     refreshMenu
+                    if display.identity.isBuiltin {
+                        powerToggle
+                    }
+                }
+                .fixedSize()
+            } else {
+                // Disabled displays stay in the menu grayed out with a way back
+                // (docs/phases/03-builtin-power.md, task 3.7).
+                Button("Enable") {
+                    model.setPower(display, enabled: true)
                 }
                 .fixedSize()
             }
         }
         .padding(10)
+        .opacity(display.powerState == .on ? 1 : 0.55)
+    }
+
+    // MARK: - Power
+
+    /// «Включён» switch for the built-in panel (docs/phases/03-builtin-power.md, 3.7):
+    /// clicking turns the panel off; re-enabling lives on the grayed-out section below.
+    private var powerToggle: some View {
+        let block = model.disablingBlock(for: display)
+        return Button {
+            model.setPower(display, enabled: false)
+        } label: {
+            Label("Enabled", systemImage: "checkmark.circle.fill")
+        }
+        .disabled(block != nil)
+        .help(helpText(for: block))
+    }
+
+    private func helpText(for block: PowerController.Unavailability?) -> String {
+        switch block {
+        case .some(.noMethod):
+            NSLocalizedString("Power control is not available on this macOS",
+                              comment: "disabled power toggle")
+        case .some(.lidClosed):
+            NSLocalizedString("The built-in display is already off with the lid closed",
+                              comment: "disabled power toggle")
+        case .some(.noOtherDisplay):
+            NSLocalizedString("Connect an external display first",
+                              comment: "disabled power toggle")
+        case nil:
+            NSLocalizedString("Turn off the built-in display", comment: "power toggle help")
+        }
     }
 
     // MARK: - Badges

@@ -13,6 +13,9 @@ final class FakeDisplaySystem: DisplaySystem {
     }
 
     private(set) var applied: [Applied] = []
+    /// Ordered trace of every transaction call: `origin:2:0,0`, `mirror:1<-nil`,
+    /// `enabled:1:false`, `commit`, `cancel` — power tests assert the sequence.
+    private(set) var journal: [String] = []
     var beginError: Error?
     var setModeError: Error?
     var commitError: Error?
@@ -38,18 +41,27 @@ final class FakeDisplaySystem: DisplaySystem {
             pending = (id, mode)
         }
 
-        func setOrigin(_ origin: Point, for id: CGDirectDisplayID) throws {}
-        func setMirror(of id: CGDirectDisplayID, source: CGDirectDisplayID?) throws {}
-        func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws {}
+        func setOrigin(_ origin: Point, for id: CGDirectDisplayID) throws {
+            system.journal.append("origin:\(id):\(Int(origin.x)),\(Int(origin.y))")
+        }
+
+        func setMirror(of id: CGDirectDisplayID, source: CGDirectDisplayID?) throws {
+            system.journal.append("mirror:\(id)<-\(source.map { String(describing: $0) } ?? "nil")")
+        }
+
+        func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws {
+            system.journal.append("enabled:\(id):\(enabled)")
+        }
 
         func commit(_ option: CGConfigureOption) throws {
             if let commitError = system.commitError { throw commitError }
+            system.journal.append("commit")
             guard let (id, mode) = pending else { return }
             pending = nil
             system.applied.append(Applied(displayID: id, mode: mode, option: option))
         }
 
-        func cancel() { pending = nil }
+        func cancel() { pending = nil; system.journal.append("cancel") }
     }
 }
 
