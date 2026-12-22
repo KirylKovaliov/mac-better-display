@@ -300,6 +300,8 @@ enum ModeText {
     }
 
     static func describe(refreshRate rate: Double) -> String {
+        // Built-in panels sometimes report rate 0 (docs/phases/02-modes.md) — em dash.
+        guard rate > 0 else { return "—" }
         let rounded = rate.rounded()
         return abs(rate - rounded) < 0.05 ? "\(Int(rounded)) Hz" : String(format: "%.2f Hz", rate)
     }
