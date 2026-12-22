@@ -50,8 +50,17 @@ func eventsCommand(registry: IORegistryReader) -> Int32 {
 @MainActor
 func keysCommand() -> Int32 {
     print("Watching media-key events (NX_SYSDEFINED). Ctrl-C to stop.")
-    print("The terminal running this needs Accessibility permission:")
-    print("System Settings → Privacy & Security → Accessibility → <your terminal>.\n")
+    // Ask TCC properly (also registers the terminal in the Accessibility list on
+    // macOS 26+, which no longer has a manual "+" button). Without this, a global
+    // monitor just stays silent.
+    // The key string is used directly: the imported `kAXTrustedCheckOptionPrompt`
+    // global is not Swift 6 concurrency-safe.
+    let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+    if !AXIsProcessTrustedWithOptions(options) {
+        print("Accessibility not granted yet — approve the dialog, enable your")
+        print("terminal in System Settings → Privacy & Security → Accessibility,")
+        print("then restart this command. Listening anyway; waiting for events…\n")
+    }
     _ = NSApplication.shared  // starts AppKit's event machinery for a CLI process
 
     let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.systemDefined, .keyDown]) { event in
