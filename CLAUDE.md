@@ -12,16 +12,17 @@ source of truth for types and `PLAN.md` for decisions; fix the discrepancy in th
 
 ## Current state
 
-Phase 3 is complete (branch `phase-3-builtin-power`): power-off of any display via SkyLight
-with a mirror-dim fallback, `DisabledDisplaysStore` (records go stale only at reboot),
-`PowerGuard`, `PowerWatchdog` (rescue with retries and a re-entry lock, wake
-reconciliation), emergency reset, menu toggle, and cable-presence detection from port HPD
-(`PortLinkIndex`/`pollPortLinks`) — CG lies during cable storms (ghosts, headless
-"unkn/virt" phantom; facts in `hardware.md`). All acceptance criteria confirmed by the
-user (2026-12-26: last-external unplug → built-in relit by the watchdog in 0.66 s).
-141 tests. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not been
-created. Next step: [phase 4](docs/phases/04-ddc-and-brightness.md) — DDC/CI brightness
-and volume.
+Phase 4 is complete (branch `phase-4-ddc-and-brightness`): DDC/CI stack (`DDCPacket`,
+`IOAVServiceTransport`, `DDCChannel` actor with coalescing/retries, `DDCManager` with
+capability reads), built-in brightness via DisplayServices, `GammaDimmer` fallback,
+`BrightnessRouter` (method choice + overrides, built-in sync with offsets, sleep-pause),
+menu sliders with live echo between all displays, volume + mute, minimal Settings form.
+Contrast 0x12 deliberately unused (LG replies an ambient value, hardware.md). All
+acceptance criteria confirmed by the user (2026-12-26); the one-LG-darker complaint was
+diagnosed as monitor-side (hardware.md). `IOAVServiceStartSession` does not exist on
+macOS 27 and is not needed (private-apis.md). 173 tests. Signing is still ad-hoc:
+`Config/Local.xcconfig` with a Team ID has not been created. Next step:
+[phase 5](docs/phases/05-profiles-and-triggers.md) — profiles and triggers.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 

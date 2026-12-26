@@ -114,14 +114,14 @@ public final class BrightnessRouter {
       test bench**: reconnaissance showed DDC works on both ports (hardware.md), so both
       LGs use the DDC method and the software fallback is never selected here.
 - [x] **[user]** Volume and mute work if the LG has speakers/an audio output. (2026-12-26)
-- [ ] **[user]** Disconnecting and connecting a monitor leaves no "dead" channels (no
-      write-to-a disconnected-service errors in the log).
+- [x] **[user]** Disconnecting and connecting a monitor leaves no "dead" channels (no
+      write-to-a disconnected-service errors in the log). (2026-12-26)
 - [x] Quitting the app restores gamma — verified in unit tests and **N/A as a user check**:
       no display on this bench dims via gamma (both LGs are DDC, the built-in is
       DisplayServices), and DDC/system brightness intentionally stays where the user set
       it — it lives in the monitor/system, not in the app.
-- [ ] **[user]** The brightness sync setting is visible in the Settings window (the
-      placeholder was replaced with a minimal form; full tabs in phase 7).
+- [x] **[user]** The brightness sync setting is visible in the Settings window (the
+      placeholder was replaced with a minimal form; full tabs in phase 7). (2026-12-26)
 
 ## Pitfalls
 
