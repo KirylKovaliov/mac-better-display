@@ -102,11 +102,15 @@ public struct SystemSnapshot: Sendable, Equatable {
 /// «Подпись набора дисплеев»): built-in always in, displays we disabled still in
 /// (added in phase 3 with `PowerState != .on`), mirrored displays in.
 /// Changing mirroring or our own power toggles therefore does not change the signature.
-public struct DisplaySetSignature: Sendable, Equatable, CustomStringConvertible {
+public struct DisplaySetSignature: Codable, Hashable, Sendable, CustomStringConvertible {
     public var keys: [String]
 
     public init(snapshot: SystemSnapshot) {
         keys = snapshot.displays.map(\.identity.key).sorted()
+    }
+
+    public init(keys: [String]) {
+        self.keys = keys
     }
 
     public var description: String { keys.joined(separator: ", ") }
