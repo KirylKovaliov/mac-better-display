@@ -22,6 +22,8 @@ func printHelp() {
       mirror <id> <source>                  Mirror a display onto source
       brightness get <id>                   DisplayServices brightness (built-in/Apple)
       brightness set <id> <0…1>             Set DisplayServices brightness
+      gamma get <id>                        Transfer table stats (software dim check)
+      gamma reset                           Restore factory transfer tables
       events                                Print reconfiguration/lid/power events (Ctrl-C)
       keys                                  Print media key events (Ctrl-C, needs Accessibility)
 
@@ -61,6 +63,8 @@ case "mirror":
     status = mirrorCommand(system: system, arguments: rest)
 case "brightness":
     status = brightnessCommand(arguments: rest)
+case "gamma":
+    status = gammaCommand(arguments: rest)
 case "events":
     status = eventsCommand(registry: registry)
 case "keys":
