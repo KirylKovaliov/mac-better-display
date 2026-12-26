@@ -15,6 +15,11 @@ struct MenuContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     let displays = model.snapshot.displays
+                    // Shared «All displays» slider (docs/phases/04, task 4.7).
+                    if displays.contains(where: { model.brightnessMethod(for: $0) != .none }) {
+                        AllDisplaysRow()
+                        Divider()
+                    }
                     if displays.isEmpty {
                         Text("No displays found")
                             .foregroundStyle(.secondary)
@@ -136,6 +141,14 @@ private struct DisplaySection: View {
                     .foregroundStyle(.secondary)
             }
             if display.powerState == .on {
+                // Brightness/volume sliders (docs/phases/04-ddc-and-brightness.md, 4.7);
+                // values come from the caches, opening the menu puts nothing on the bus.
+                if model.brightnessMethod(for: display) != .none {
+                    BrightnessRow(display: display)
+                }
+                if display.capabilities.ddc?.volume != nil {
+                    VolumeRow(display: display)
+                }
                 HStack(spacing: 8) {
                     resolutionMenu
                     refreshMenu
@@ -324,6 +337,128 @@ private struct DisplaySection: View {
             return String(format: NSLocalizedString("%@ (ProMotion)", comment: "refresh menu"), base)
         }
         return base
+    }
+}
+
+/// Brightness/volume slider rows (docs/phases/04-ddc-and-brightness.md, task 4.7).
+/// Values load from the caches once per appear; the write path goes through
+/// `BrightnessRouter`/`DDCChannel`, which coalesces drag events on the DDC bus.
+private struct SliderRow: View {
+    var systemImage: String
+    var title: String?
+    @Binding var level: Double
+    var trailing: AnyView? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .frame(width: 18)
+            if let title {
+                Text(title)
+                    .font(.callout.weight(.medium))
+            }
+            Slider(value: $level, in: 0 ... 1)
+                .frame(maxWidth: 210)
+            Text("\(Int((level * 100).rounded()))%")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .trailing)
+            trailing
+        }
+    }
+}
+
+private struct AllDisplaysRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var level: Double = 1
+    @State private var loaded = false
+
+    var body: some View {
+        SliderRow(systemImage: "sun.max",
+                  title: NSLocalizedString("All displays", comment: "shared brightness slider"),
+                  level: $level)
+            .padding(10)
+            .onChange(of: level) { _, newValue in
+                if loaded { model.setBrightnessForAll(newValue) }
+            }
+            .task(id: model.brightnessMasterDisplay?.id) {
+                loaded = false
+                if let master = model.brightnessMasterDisplay,
+                   let value = await model.brightnessLevel(of: master) {
+                    level = value
+                }
+                loaded = true
+            }
+    }
+}
+
+private struct BrightnessRow: View {
+    @Environment(AppModel.self) private var model
+    let display: DisplayState
+    @State private var level: Double = 1
+    @State private var loaded = false
+
+    var body: some View {
+        SliderRow(systemImage: "sun.max",
+                  title: nil,
+                  level: $level,
+                  trailing: AnyView(
+                      Text(methodLabel)
+                          .font(.caption2)
+                          .padding(.horizontal, 6)
+                          .padding(.vertical, 2)
+                          .background(.quaternary, in: Capsule())
+                  ))
+            .onChange(of: level) { _, newValue in
+                if loaded { model.setBrightness(newValue, for: display) }
+            }
+            .task(id: display.id) {
+                loaded = false
+                level = await model.brightnessLevel(of: display) ?? 1
+                loaded = true
+            }
+    }
+
+    /// How this display is actually controlled (DDC / system / software).
+    private var methodLabel: String {
+        switch model.brightnessMethod(for: display) {
+        case .ddc: NSLocalizedString("DDC", comment: "brightness method badge")
+        case .displayServices: NSLocalizedString("System", comment: "brightness method badge")
+        case .gamma: NSLocalizedString("Software", comment: "brightness method badge")
+        case .none: ""
+        }
+    }
+}
+
+private struct VolumeRow: View {
+    @Environment(AppModel.self) private var model
+    let display: DisplayState
+    @State private var level: Double = 1
+    @State private var loaded = false
+
+    private var muted: Bool { display.capabilities.ddc?.mute == true }
+
+    var body: some View {
+        SliderRow(systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                  title: nil,
+                  level: $level,
+                  trailing: AnyView(
+                      Button {
+                          model.setMute(!muted, for: display)
+                      } label: {
+                          Image(systemName: muted ? "speaker.slash" : "speaker.wave.2")
+                      }
+                      .help(muted ? NSLocalizedString("Unmute", comment: "volume row")
+                                  : NSLocalizedString("Mute", comment: "volume row"))
+                  ))
+            .onChange(of: level) { _, newValue in
+                if loaded { model.setVolume(newValue, for: display) }
+            }
+            .task(id: display.id) {
+                loaded = false
+                level = await model.volumeLevel(of: display) ?? 1
+                loaded = true
+            }
     }
 }
 

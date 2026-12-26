@@ -98,6 +98,15 @@ public final class DDCManager {
         guard let channel = channels[identity] else { return }
         channel.write(VCPCode.mute.rawValue, value: muted ? 1 : 2)
         supports[identity]?.mute = muted
+        onSupportChanged?(identity)  // the menu shows the mute state from the snapshot
+    }
+
+    /// Current feature value 0…1 from the channel cache without touching the bus —
+    /// menu sliders must not poll the monitor when the menu opens (task 4.7).
+    public func cachedFraction(_ vcp: VCPCode, for identity: DisplayIdentity) async -> Double? {
+        guard let channel = channels[identity] else { return nil }
+        guard let value = await channel.cached(vcp.rawValue), value.max > 0 else { return nil }
+        return Double(value.current) / Double(value.max)
     }
 
     private func writeNormalized(_ fraction: Double, vcp: VCPCode, max maximum: UInt16?,

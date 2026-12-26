@@ -11,6 +11,16 @@
         }
       }
     },
+    "All displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все дисплеи"
+          }
+        }
+      }
+    },
     "Built-in": {
       "localizations": {
         "ru": {
@@ -57,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скопировать диагностику"
+          }
+        }
+      }
+    },
+    "DDC": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DDC"
           }
         }
       }
@@ -183,6 +203,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Режимы (%lld)"
+          }
+        }
+      }
+    },
+    "Mute": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить звук"
           }
         }
       }
@@ -320,6 +350,26 @@
         }
       }
     },
+    "Software": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Программная"
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системная"
+          }
+        }
+      }
+    },
     "The built-in display is already off with the lid closed": {
       "localizations": {
         "ru": {
@@ -336,6 +386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выключить этот экран"
+          }
+        }
+      }
+    },
+    "Unmute": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить звук"
           }
         }
       }

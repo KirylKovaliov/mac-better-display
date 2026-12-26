@@ -135,7 +135,7 @@ public final class GammaDimmer {
     public func reapplyAll() {
         for (id, level) in levels {
             guard let original = original(for: id) else { continue }
-            control.setTransferTable(GammaMath.scaled(original, brightness: level), for: id)
+            _ = control.setTransferTable(GammaMath.scaled(original, brightness: level), for: id)
         }
     }
 

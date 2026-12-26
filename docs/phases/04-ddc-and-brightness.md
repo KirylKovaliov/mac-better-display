@@ -79,6 +79,11 @@ public final class BrightnessRouter {
 
 - `DDCManager.setVolume(_:for:)`, `setMute(_:for:)`, `setContrast(_:for:)` — only if the
   code is supported. Check the mute value (1 or 2) on the LG and record it in `hardware.md`.
+- **Deviation (2026-12-26): contrast (VCP 0x12) is deliberately not implemented.** The LGs
+  answer it with the ambient-light sensor reading (70/100 with no contrast sensor behind
+  it — `hardware.md`: “do not use”), so a contrast slider built on it would lie; neither
+  read nor write 0x12. Mute on the LG confirmed: `GetVCP(0x8D)` answers current 2 =
+  unmuted; writes: 1 mutes, 2 unmutes.
 
 ### 4.7 Menu
 

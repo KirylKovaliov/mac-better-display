@@ -21,8 +21,12 @@ final class AppModel {
     private let powerStore: DisabledDisplaysStore
     private let powerController: PowerController
     private let watchdog: PowerWatchdog
+    private let ddcManager: DDCManager
+    private let gammaDimmer: GammaDimmer
+    private let brightnessRouter: BrightnessRouter
     private var subscription: SubscriptionToken?
     private var wakeObserver: NSObjectProtocol?
+    private var sleepObservers: [NSObjectProtocol] = []
 
     init() {
         let system = CGDisplaySystem()
@@ -37,6 +41,10 @@ final class AppModel {
             inv.refresh()
             return inv.snapshot
         }
+        ddcManager = DDCManager(hub: inv.hub, provider: IOAVTransportProvider())
+        gammaDimmer = GammaDimmer(hub: inv.hub)
+        brightnessRouter = BrightnessRouter(hub: inv.hub, inventory: inv, ddc: ddcManager,
+                                            gamma: gammaDimmer, settings: settings)
     }
 
     /// Called from the app delegate once the app finished launching.
@@ -44,6 +52,9 @@ final class AppModel {
         guard subscription == nil else { return }
         // Watchdog subscribes first so `.safety` runs before `.ui` on every change.
         watchdog.start()
+        ddcManager.start()
+        gammaDimmer.start()
+        brightnessRouter.start()
         subscription = inventory.hub.subscribe(.ui) { [weak self] change in
             guard let self else { return }
             self.snapshot = change.current
@@ -63,6 +74,7 @@ final class AppModel {
             inventory.refresh()
         }
         observeWake()
+        observeScreenSleep()
     }
 
     /// Quit hook (`applicationWillTerminate`, docs/phases/03-builtin-power.md, task 3.6):
@@ -70,10 +82,19 @@ final class AppModel {
     /// dark after the externals are unplugged — re-enable on quit unless disabled.
     func shutdown() {
         watchdog.stop()
+        brightnessRouter.stop()
+        ddcManager.stop()
+        // Quitting must give the factory gamma back (docs/phases/04, acceptance).
+        gammaDimmer.restoreAll()
+        gammaDimmer.stop()
         if let wakeObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
             self.wakeObserver = nil
         }
+        for observer in sleepObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
+        sleepObservers = []
         guard settings.bool(forKey: AppSettings.Key.reenableOnQuit, default: true) else { return }
         powerController.reenableAll(in: snapshot)
     }
@@ -129,6 +150,60 @@ final class AppModel {
         ) { [weak self] _ in
             Task { @MainActor in self?.watchdog.systemDidWake() }
         }
+    }
+
+    /// Screen sleep: DDC goes silent — writing I2C to a sleeping monitor can wake or
+    /// hang it (docs/reference/ddc.md); wake resumes no earlier than 2 s later.
+    private func observeScreenSleep() {
+        let center = NSWorkspace.shared.notificationCenter
+        sleepObservers.append(center.addObserver(forName: NSWorkspace.screensDidSleepNotification,
+                                                 object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.brightnessRouter.setScreenSleepPaused(true) }
+        })
+        sleepObservers.append(center.addObserver(forName: NSWorkspace.screensDidWakeNotification,
+                                                 object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))  // the bus needs quiet time after wake
+                self?.brightnessRouter.setScreenSleepPaused(false)
+            }
+        })
+    }
+
+    // MARK: - Brightness (phase 4)
+
+    func brightnessMethod(for display: DisplayState) -> BrightnessMethod {
+        brightnessRouter.method(for: display)
+    }
+
+    /// Current level for a menu slider; DDC reads come from the channel cache.
+    func brightnessLevel(of display: DisplayState) async -> Double? {
+        await brightnessRouter.brightness(of: display)
+    }
+
+    func setBrightness(_ level: Double, for display: DisplayState) {
+        brightnessRouter.setBrightness(level, for: display)
+    }
+
+    func setBrightnessForAll(_ level: Double) {
+        brightnessRouter.setBrightnessForAll(level)
+    }
+
+    /// The display whose level the shared «All displays» slider shows first.
+    var brightnessMasterDisplay: DisplayState? {
+        snapshot.displays.first { $0.identity.isBuiltin && brightnessRouter.method(for: $0) != .none }
+            ?? snapshot.displays.first { brightnessRouter.method(for: $0) != .none }
+    }
+
+    func volumeLevel(of display: DisplayState) async -> Double? {
+        await ddcManager.cachedFraction(.volume, for: display.identity)
+    }
+
+    func setVolume(_ level: Double, for display: DisplayState) {
+        ddcManager.setVolume(level, for: display.identity)
+    }
+
+    func setMute(_ muted: Bool, for display: DisplayState) {
+        ddcManager.setMute(muted, for: display.identity)
     }
 
     /// Manual mode switch from the menu (docs/phases/02-modes.md, 2.2/2.3): apply
