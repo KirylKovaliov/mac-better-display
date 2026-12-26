@@ -7,6 +7,8 @@ public enum PrivateLibrary: String {
     case displayServices = "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"
     /// macOS 27 moved CoreDisplay from PrivateFrameworks to the public directory.
     case coreDisplay = "/System/Library/Frameworks/CoreDisplay.framework/CoreDisplay"
+    /// Host of the undocumented `CGDisplaySetDisplayMain` on older macOS (removed in 27).
+    case coreGraphics = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
     case ioKit = "/System/Library/Frameworks/IOKit.framework/IOKit"
 
     /// Locations tried after the primary path when the OS layout differs (docs/reference/private-apis.md).

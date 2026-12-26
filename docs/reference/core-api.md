@@ -22,6 +22,9 @@ public protocol DisplaySystem: AnyObject {
     func state(of id: CGDirectDisplayID) -> RawDisplayState?        // everything from CG + CoreDisplay + IORegistry
     func modes(of id: CGDirectDisplayID) -> [DisplayMode]
     func begin() throws -> ConfigurationTransaction
+    /// Promote a display to main. `.notImplemented` when macOS 27 no longer exports
+    /// `CGDisplaySetDisplayMain` (private-apis.md) — the caller skips the promotion.
+    func setMain(_ id: CGDirectDisplayID) -> CGError
 }
 
 /// One CGBeginDisplayConfiguration … Complete/Cancel transaction.
@@ -31,6 +34,11 @@ public protocol ConfigurationTransaction: AnyObject {
     func setOrigin(_ origin: Point, for id: CGDirectDisplayID) throws
     func setMirror(of id: CGDirectDisplayID, source: CGDirectDisplayID?) throws   // nil — remove the mirroring
     func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws            // SkyLight; throws if unavailable
+    /// Whole batch in one transaction: unmirror → mirror → modes (sorted) → origins
+    /// (sorted). `resolve` turns a stored `ModeSpec` into a concrete mode — nil skips.
+    /// Does not commit (default implementation on the protocol).
+    func apply(_ batch: ConfigurationBatch,
+               modes resolve: (CGDirectDisplayID, ModeSpec) throws -> DisplayMode?) throws
     func commit(_ option: CGConfigureOption) throws
     func cancel()
 }
@@ -192,31 +200,93 @@ a new manual change confirms the previous one first.
 
 ```swift
 /// One CG transaction: mirrors, modes, coordinates.
+public struct MirrorPair: Sendable, Equatable, Hashable {
+    public var display: CGDirectDisplayID
+    public var source: CGDirectDisplayID
+}
 public struct ConfigurationBatch: Sendable, Equatable {
     public var unmirror: [CGDirectDisplayID]
-    public var mirror: [(display: CGDirectDisplayID, source: CGDirectDisplayID)]
+    public var mirror: [MirrorPair]
     public var modes: [CGDirectDisplayID: ModeSpec]
     public var origins: [CGDirectDisplayID: Point]
 }
 
-/// Compares the snapshot against the profile's desired state.
+/// What a post-apply snapshot must be checked against: one deviation per mismatch.
+public enum ProfileDeviation: Equatable, Sendable {
+    case power(id: CGDirectDisplayID, expected: Bool, actual: PowerState)
+    case main(id: CGDirectDisplayID, expected: Bool, actual: Bool)
+    case mode(id: CGDirectDisplayID, expected: ModeSpec, actual: DisplayMode?)
+    case origin(id: CGDirectDisplayID, expected: Point, actual: Point)
+    case mirror(id: CGDirectDisplayID, expected: MirrorSetting, actual: CGDirectDisplayID?)
+}
+
+/// Compares the snapshot against the profile's desired state. Only non-nil profile
+/// fields are checked («do not touch» semantics); a mirroring slave is judged by the
+/// mirror alone, not by its own mode or origin; expected origins come from
+/// `ProfilePlanner.desiredOrigins`.
 public enum ProfileVerifier {
     public static func diff(profile: Profile, assignment: Assignment, snapshot: SystemSnapshot) -> [ProfileDeviation]
 }
 
-/// The single point through which all applications go (menu, hotkey, rule, auto-apply, settings).
+/// Everything a profile application needs beyond the batch:
+public enum PlanStep: Equatable, Sendable {
+    case enable(CGDirectDisplayID)
+    case makeMain(CGDirectDisplayID)
+    case configure(ConfigurationBatch)
+    case disable(CGDirectDisplayID)
+    case setBrightness(CGDirectDisplayID, Double)
+    case setContrast(CGDirectDisplayID, Double)
+    case setVolume(CGDirectDisplayID, Double)
+}
+public protocol ProfileApplying: AnyObject {
+    func apply(_ profile: Profile, reason: ApplyReason) async throws -> ApplyReport
+}
+
+/// What one apply did: unmatched identities, extra displays, executed steps,
+/// the confirmation outcome, and whether the arrangement had to be retried
+/// (macOS pushed its own arrangement back — docs/phases/05 §5.5).
+public struct ApplyReport: Equatable, Sendable {
+    public var profileID: UUID
+    public var missing: [DisplayIdentity]
+    public var extra: [CGDirectDisplayID]
+    public var stepsExecuted: Int
+    public var confirmationShown: Bool
+    public var kept: Bool?                  // nil when no confirmation was shown
+    public var arrangementRetried: Bool
+}
+
+/// The single point through which all applications go (menu, hotkey, rule, auto-apply,
+/// settings). Serializes them (`.busy` when concurrent), remembers
+/// `lastAppliedProfileID` (in memory only) and keeps the suppression window open —
+/// subscribers of the hub must ignore events until 2 s after the apply finished.
 @MainActor
 public final class ApplyCoordinator {
     public private(set) var isApplying: Bool
+    public private(set) var lastAppliedProfileID: UUID?
     public func apply(_ profile: Profile, reason: ApplyReason) async throws -> ApplyReport
-    public func isSuppressed(at date: Date) -> Bool     // true while applying and for 2 s after
+    public func isSuppressed(at date: ContinuousClock.Instant) -> Bool
 }
-public enum ApplyReason: Sendable { case manualMenu, hotkey, settings, rule(UUID), autoApply, launch }
+public enum ApplyReason: Equatable, Sendable {
+    case manualMenu, hotkey, settings, rule(UUID), autoApply, launch
+}
 ```
 
-`ApplyCoordinator` decides whether confirmation is needed: yes for `manualMenu`, `hotkey`,
-`settings` if the plan changes modes or disables displays; no for `rule`, `autoApply`,
-`launch` (their safety is ensured by `PowerGuard` and `PowerWatchdog`).
+`ProfileApplier` (the `ProfileApplying` implementation) executes the plan;
+`ApplyPolicy.requiresConfirmation(reason:plan:)` decides whether the «Keep?» panel goes
+up: yes for `manualMenu`, `hotkey`, `settings` when the plan changes modes or disables
+displays (then the batch is first pushed with `.forSession` and «Keep» re-commits it
+`.permanently`); no for `rule`, `autoApply`, `launch` (their safety is ensured by
+`PowerGuard` and `PowerWatchdog`). The panel itself sits behind the `ApplyConfirming`
+seam (`PendingChangeConfirmer` in production) so the flow is testable without the
+static `PendingChange`. Displays the profile wants switched on are enabled first
+(stage A), then the hub is given a quiet period, the snapshot is retaken and the rest
+of the plan is re-planned against it — display ids change when a display wakes. After
+the configuration commits, the applier waits for the hub to settle, snapshots and
+diffs with `ProfileVerifier`; if macOS pushed its own arrangement back, the configure
+steps run once more `.permanently` (`ApplyReport.arrangementRetried`). A failed
+transaction reverts to the «before» state best-effort and throws `ApplyError.reverted`.
+`autoApply` only takes `MatchResult.exact`; other reasons apply partial matches and
+report `missing`/`extra` in the `ApplyReport`.
 
 ## Power
 

@@ -19,6 +19,9 @@ final class FakeDisplaySystem: DisplaySystem {
     var beginError: Error?
     var setModeError: Error?
     var commitError: Error?
+    /// Runs after a successful commit (tests echo the change back into their fake
+    /// snapshot so the applier's post-apply verification sees the new state).
+    var onCommit: (@MainActor () -> Void)?
 
     func onlineDisplayIDs() -> [CGDirectDisplayID] { [] }
     func state(of id: CGDirectDisplayID) -> RawDisplayState? { nil }
@@ -27,6 +30,13 @@ final class FakeDisplaySystem: DisplaySystem {
     func begin() throws -> any ConfigurationTransaction {
         if let beginError { throw beginError }
         return FakeTransaction(system: self)
+    }
+
+    var setMainError: CGError?
+    private(set) var mainRequests: [CGDirectDisplayID] = []
+    func setMain(_ id: CGDirectDisplayID) -> CGError {
+        mainRequests.append(id)
+        return setMainError ?? .success
     }
 
     fileprivate final class FakeTransaction: ConfigurationTransaction {
@@ -59,6 +69,7 @@ final class FakeDisplaySystem: DisplaySystem {
             guard let (id, mode) = pending else { return }
             pending = nil
             system.applied.append(Applied(displayID: id, mode: mode, option: option))
+            system.onCommit?()
         }
 
         func cancel() { pending = nil; system.journal.append("cancel") }

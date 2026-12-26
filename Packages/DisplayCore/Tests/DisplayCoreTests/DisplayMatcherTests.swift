@@ -215,8 +215,9 @@ struct ProfileCaptureTests {
         #expect(leftConfig.origin == Point(x: 1920, y: 0))
         #expect(leftConfig.mode == ModeSpec(mode: mode))
         #expect(leftConfig.brightness == 0.7)
-        // Mirrored onto 0x2 — the LG at 0x2.
-        #expect(leftConfig.mirrorOf == .none)
+        // Mirrored onto 0x2 — the LG at 0x2. Explicit .none, not nil: nil would mean
+        // «do not touch» when the profile is applied.
+        #expect(leftConfig.mirrorOf == MirrorSetting.none)
 
         let rightConfig = try #require(captured.display(right))
         #expect(rightConfig.enabled == false)  // power .offMirrorDim

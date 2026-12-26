@@ -103,6 +103,13 @@ Known behavior (verified by the phase 3 spikes, 2026-12-22, details in `hardware
 - The main display can also be turned off: `main` moves to another active display
   automatically, and moves back on return (S2). We keep an explicit `makeMain` to choose
   which display becomes the main one.
+- **`CGDisplaySetDisplayMain` does not exist on macOS 27 (arm64)** — probed with `dlsym`
+  against CoreGraphics and with `dyld_info -exports` against CoreGraphics and SkyLight
+  (2026-12-26); the SkyLight candidates (`CGSSetMainDisplayID`, `SLSSetMainDisplayID`,
+  `CGSConfigureDisplayMain`, `CGSAssignMainDisplay`) are absent too. `DisplaySystem.setMain`
+  still tries to load it (from CoreGraphics, then SkyLight) and returns `.notImplemented`
+  when it is missing: the applier logs and skips the promotion — macOS promotes another
+  display itself when the main one goes off, so this degrades, it does not break.
 - Sleep/wake does not reset the disabled state; **if no external displays are left, macOS
   does not turn the built-in display back on itself** — hence `reenableOnQuit` on by
   default and the watchdog.

@@ -93,6 +93,9 @@ public protocol DisplaySystem: AnyObject {
     func state(of id: CGDirectDisplayID) -> RawDisplayState?
     func modes(of id: CGDirectDisplayID) -> [DisplayMode]
     func begin() throws -> any ConfigurationTransaction
+    /// Promote a display to main (`CGDisplaySetDisplayMain`, removed on macOS 27);
+    /// `.notImplemented` when the system offers no way — callers skip promotion.
+    func setMain(_ id: CGDirectDisplayID) -> CGError
 }
 
 /// One `CGBeginDisplayConfiguration … Complete/Cancel` transaction.
@@ -106,4 +109,30 @@ public protocol ConfigurationTransaction: AnyObject {
     func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws
     func commit(_ option: CGConfigureOption) throws
     func cancel()
+}
+
+extension ConfigurationTransaction {
+    /// Runs a `ConfigurationBatch` in the fixed order (docs/reference/core-api.md,
+    /// «Applying configuration»): drop extra mirrors, assign the needed ones, set
+    /// modes, then coordinates. Modes come as specs; `resolve` turns a spec into a
+    /// concrete mode (from the display's catalog) — nil skips that mode. Does not
+    /// commit.
+    func apply(_ batch: ConfigurationBatch,
+               modes resolve: (CGDirectDisplayID, ModeSpec) throws -> DisplayMode?) throws {
+        for id in batch.unmirror {
+            try setMirror(of: id, source: nil)
+        }
+        for pair in batch.mirror {
+            try setMirror(of: pair.display, source: pair.source)
+        }
+        // Sorted so the transaction order is deterministic.
+        for (id, spec) in batch.modes.sorted(by: { $0.key < $1.key }) {
+            if let mode = try resolve(id, spec) {
+                try setMode(mode, for: id)
+            }
+        }
+        for (id, origin) in batch.origins.sorted(by: { $0.key < $1.key }) {
+            try setOrigin(origin, for: id)
+        }
+    }
 }

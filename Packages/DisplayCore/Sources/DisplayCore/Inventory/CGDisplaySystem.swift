@@ -65,6 +65,14 @@ public final class CGDisplaySystem: DisplaySystem {
         try CGConfigurationTransaction(skyLight: skyLight)
     }
 
+    public func setMain(_ id: CGDirectDisplayID) -> CGError {
+        // `CGDisplaySetDisplayMain` took effect immediately, outside a config
+        // transaction; the symbol is gone on macOS 27 — `.notImplemented` tells
+        // the applier to skip promotion instead of failing the plan (private-apis.md).
+        guard let setMainDisplay = skyLight.setMainDisplay else { return .notImplemented }
+        return setMainDisplay(id, nil)
+    }
+
     // MARK: - CGDisplayMode conversion
 
     // IOKit graphics mode flags (docs/reference/private-apis.md, «Публичные API…»).

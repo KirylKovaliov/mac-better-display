@@ -36,7 +36,10 @@ public enum ProfileCapture {
                 if let mirrorOf = display.mirrorOf, let target = snapshot.display(mirrorOf) {
                     mirror = .of(target.identity)
                 } else {
-                    mirror = .none
+                    // Explicit case, not Optional.none: `.none` alone on an optional
+                    // would resolve to nil («do not touch»), but a capture saves the
+                    // explicit «do not mirror» (docs/phases/05 §5.2).
+                    mirror = MirrorSetting.none
                 }
             }
             return DisplayConfig(
