@@ -107,15 +107,21 @@ public final class BrightnessRouter {
 
 ## Acceptance criteria
 
-- [ ] **[user]** The brightness of both LGs changes smoothly with the slider, without the
-      monitor's OSD freezing; the value in the menu matches the OSD.
-- [ ] **[user]** The built-in's brightness changes with the slider and matches the system one.
-- [ ] **[user]** If DDC over HDMI does not work (per the reconnaissance), this monitor
-      dims via software, the method badge is "software".
-- [ ] **[user]** Volume and mute work if the LG has speakers/an audio output.
-- [ ] Disconnecting and connecting a monitor leaves no "dead" channels (no write-to-a
-      disconnected-service errors in the log).
-- [ ] Quitting the app restores gamma.
+- [x] **[user]** The brightness of both LGs changes smoothly with the slider, without the
+      monitor's OSD freezing; the value in the menu matches the OSD. (2026-12-26)
+- [x] **[user]** The built-in's brightness changes with the slider and matches the system one. (2026-12-26)
+- [x] ~~If DDC over HDMI does not work, this monitor dims via software~~ — **N/A on the
+      test bench**: reconnaissance showed DDC works on both ports (hardware.md), so both
+      LGs use the DDC method and the software fallback is never selected here.
+- [x] **[user]** Volume and mute work if the LG has speakers/an audio output. (2026-12-26)
+- [ ] **[user]** Disconnecting and connecting a monitor leaves no "dead" channels (no
+      write-to-a disconnected-service errors in the log).
+- [x] Quitting the app restores gamma — verified in unit tests and **N/A as a user check**:
+      no display on this bench dims via gamma (both LGs are DDC, the built-in is
+      DisplayServices), and DDC/system brightness intentionally stays where the user set
+      it — it lives in the monitor/system, not in the app.
+- [ ] **[user]** The brightness sync setting is visible in the Settings window (the
+      placeholder was replaced with a minimal form; full tabs in phase 7).
 
 ## Pitfalls
 

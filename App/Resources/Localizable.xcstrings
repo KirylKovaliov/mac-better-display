@@ -21,6 +21,16 @@
         }
       }
     },
+    "Brightness": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яркость"
+          }
+        }
+      }
+    },
     "Built-in": {
       "localizations": {
         "ru": {
@@ -132,6 +142,16 @@
         }
       }
     },
+    "External displays follow the built-in brightness, keeping each display's offset.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Внешние дисплеи следуют яркости встроенного, сохраняя каждое своё смещение."
+          }
+        }
+      }
+    },
     "Inactive": {
       "localizations": {
         "ru": {
@@ -237,6 +257,16 @@
         }
       }
     },
+    "Power": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питание"
+          }
+        }
+      }
+    },
     "Power control is not available on this macOS": {
       "localizations": {
         "ru": {
@@ -253,6 +283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выйти"
+          }
+        }
+      }
+    },
+    "Re-enable displays on quit": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включать отключённые дисплеи при выходе"
           }
         }
       }
@@ -356,6 +396,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Программная"
+          }
+        }
+      }
+    },
+    "Sync external displays with the built-in": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизировать внешние дисплеи со встроенным"
           }
         }
       }
