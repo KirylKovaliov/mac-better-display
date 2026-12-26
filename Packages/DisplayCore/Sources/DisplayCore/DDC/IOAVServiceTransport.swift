@@ -13,19 +13,15 @@ public struct IOAVServiceLoader: Sendable {
     fileprivate typealias WriteFn =
         @convention(c) (_ service: CFTypeRef, _ chipAddress: UInt32, _ dataAddress: UInt32,
                         _ buffer: UnsafeRawPointer, _ size: UInt32) -> Int32
-    fileprivate typealias StartSessionFn = @convention(c) (_ service: CFTypeRef) -> Int32
 
     private let create: CreateFn?
     private let read: ReadFn?
     private let write: WriteFn?
-    /// Not documented in ddc.md; MonitorControl calls it — presence checked on the spike.
-    private let startSession: StartSessionFn?
 
     public init(resolver: SymbolResolver = DlsymResolver()) {
         create = resolver.load("IOAVServiceCreateWithService", from: .ioKit, as: CreateFn.self)
         read = resolver.load("IOAVServiceReadI2C", from: .ioKit, as: ReadFn.self)
         write = resolver.load("IOAVServiceWriteI2C", from: .ioKit, as: WriteFn.self)
-        startSession = resolver.load("IOAVServiceStartSession", from: .ioKit, as: StartSessionFn.self)
     }
 
     public var isAvailable: Bool { create != nil && read != nil && write != nil }
@@ -34,7 +30,8 @@ public struct IOAVServiceLoader: Sendable {
     public func transport(forService service: io_service_t) -> IOAVServiceTransport? {
         guard let create, let read, let write,
               let handle = create(nil, service)?.takeRetainedValue() else { return nil }
-        _ = startSession?(handle)
+        // No `IOAVServiceStartSession`: not exported on macOS 27 and not needed —
+        // I2C works on a fresh service (private-apis.md, finding 2026-12-26).
         return IOAVServiceTransport(service: handle, read: read, write: write)
     }
 }

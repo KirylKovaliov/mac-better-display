@@ -159,6 +159,11 @@ typealias IOAVServiceWriteI2CFn =
     // (service, chipAddress, dataAddress, inputBuffer, inputBufferSize)
 ```
 
+Finding (macOS 27.3, 2026-12-26): `IOAVServiceStartSession` is **not** exported from
+IOKit — and is not needed: reads and writes on a freshly created service work without it
+(phase 1 fixtures were captured exactly this way). Do not try to load it: the resolver
+logs a missing symbol as an error, and two fake errors per launch pollute the console.
+
 Protocol details and service-to-display matching: `ddc.md`.
 
 ## Public APIs that are easy to mistake for private ones
