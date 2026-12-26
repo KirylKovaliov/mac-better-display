@@ -132,10 +132,12 @@ final class FakePanelBrightness: PanelBrightness, @unchecked Sendable {
 
     var isAvailable = true
     var failSet = false
+    var canChange = true
     var values: [CGDirectDisplayID: Float] = [:]
     private(set) var setCalls: [Call] = []
 
     func brightness(for id: CGDirectDisplayID) -> Float? { values[id] }
+    func canChangeBrightness(for id: CGDirectDisplayID) -> Bool { canChange }
 
     @discardableResult
     func setBrightness(_ value: Float, for id: CGDirectDisplayID) -> Bool {

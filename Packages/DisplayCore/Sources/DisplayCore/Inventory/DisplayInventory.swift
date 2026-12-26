@@ -143,6 +143,20 @@ public final class DisplayInventory {
         Log.inventory.debug("Refreshed inventory: \(next.displays.count, privacy: .public) display(s)")
     }
 
+    /// Merge brightness/DDC capabilities into the current snapshot without changing the
+    /// display set (docs/reference/core-api.md, «Capabilities»): republishes through the
+    /// hub with `displaySetChanged == false`. No-op when nothing changed — that also
+    /// bounds the re-entry (this publish comes back through the hub to the router).
+    public func updateCapabilities(_ capabilities: DisplayCapabilities, for identity: DisplayIdentity) {
+        guard let index = snapshot.displays.firstIndex(where: { $0.identity == identity }),
+              snapshot.displays[index].capabilities != capabilities else { return }
+        let previous = snapshot
+        var next = snapshot
+        next.displays[index].capabilities = capabilities
+        snapshot = next
+        hub.publish(SnapshotChange(previous: previous, current: next, displaySetChanged: false))
+    }
+
     /// While we keep any display switched off, re-read the ports even without a CG
     /// event: during cable storms CG may not post anything while the physical unplug
     /// already happened, and the watchdog decides on the snapshot (acceptance 2,

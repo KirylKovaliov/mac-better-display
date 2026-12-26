@@ -7,6 +7,8 @@ public protocol PanelBrightness: Sendable {
     var isAvailable: Bool { get }
     func brightness(for id: CGDirectDisplayID) -> Float?
     @discardableResult func setBrightness(_ value: Float, for id: CGDirectDisplayID) -> Bool
+    /// False for panels this API cannot control (third-party monitors answer no).
+    func canChangeBrightness(for id: CGDirectDisplayID) -> Bool
 }
 
 extension DisplayServicesBrightness: PanelBrightness {}

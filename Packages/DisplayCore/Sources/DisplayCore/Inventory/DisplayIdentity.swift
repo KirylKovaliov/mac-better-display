@@ -35,6 +35,10 @@ public struct DisplayIdentity: Codable, Hashable, Sendable {
         self.portHint = portHint
     }
 
+    /// Apple-made panels (the built-in, Studio Display, Pro Display XDR): CG reports
+    /// vendor 0x610 for them, and DisplayServices controls their brightness (hardware.md).
+    public var isApple: Bool { vendorID == 0x0610 }
+
     /// Key for dictionaries persisted in UserDefaults (aliases, overrides, hotkeys).
     /// Known limitation: two identical models without serials share a key; only
     /// `DisplayMatcher` (port) tells them apart.

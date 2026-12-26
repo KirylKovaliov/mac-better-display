@@ -53,9 +53,14 @@ public struct AppSettings: @unchecked Sendable {
         defaults.string(forKey: key)
     }
 
+    public func data(forKey key: String) -> Data? {
+        defaults.data(forKey: key)
+    }
+
     public func set(_ value: Bool, forKey key: String) { defaults.set(value, forKey: key) }
     public func set(_ value: Int, forKey key: String) { defaults.set(value, forKey: key) }
     public func set(_ value: Double, forKey key: String) { defaults.set(value, forKey: key) }
     public func set(_ value: String, forKey key: String) { defaults.set(value, forKey: key) }
+    public func set(_ value: Data, forKey key: String) { defaults.set(value, forKey: key) }
     public func removeObject(forKey key: String) { defaults.removeObject(forKey: key) }
 }
