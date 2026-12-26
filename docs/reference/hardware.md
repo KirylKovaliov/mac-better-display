@@ -128,9 +128,54 @@ All found via `dlsym`, except where noted:
 - [x] Built-in disabled, external displays unplugged, no watchdog: **macOS does not re-enable
       the built-in display on its own** — darkness until the revert timer fires (2026-12-22).
       Hence `reenableOnQuit` stays on by default and the watchdog is the only safeguard.
+- [x] "Back in the online list" is **not** a signal that the system turned a display on:
+      while pulling cables (2026-12-25, acceptance) a disabled built-in was relisted as
+      `active` mid-event while an external was still online, panel dark; at that moment
+      another lit display existed, so any "active again ⇒ drop our record" rule loses the
+      display and the watchdog cannot rescue it. A SkyLight-disabled display never lights
+      up on its own while the app runs — records go stale only at a reboot, which restarts
+      the app (`purgeRelitAfterLaunch`).
+- [x] `CGDisplayIsConnected` is **gone** from the macOS 27 SDK headers *and* from the
+      CoreGraphics binary (no dlsym either). `CGDisplayIsAsleep` remains. An unplugged
+      display can linger in the online list as a ghost for a very long time (observed
+      25+ min): online, not active, **not asleep** — the (active, asleep) pair is the
+      only CG signal that the cable is out (2026-12-25).
+- [x] Idle display sleep keeps externals **online + asleep (inactive)** — "inactive"
+      alone does not mean "gone"; treating it as such triggered a false rescue that
+      forced the built-in on at night (2026-12-25 20:03). `DisplayState.isLit` counts
+      `isActive || isAsleep` and rejects the (false, false) ghosts.
+- [x] `CGSConfigureDisplayEnabled(true, staleID)` revives the disabled built-in even
+      after sleep/wake and cable storms: it reappears in the online list under the same
+      id 0x1, inactive until the config completes (probe, 2026-12-25).
+- [x] A single enable right after app start can fail with a transient CG error while the
+      same call a minute later succeeds — the watchdog rescue retries three times,
+      one second apart (2026-12-25 20:03).
 - [x] Additional (2026-12-22): after re-plugging both LGs, their `CGDirectDisplayID`s
       **swapped places** (USB-C became 0x2, HDMI became 0x4) — CG identifiers are unstable,
       match only by identity (`data-model.md`).
+- [x] When nothing is connected CG invents a **headless phantom display** (observed ids
+      0xf, 0x10, 0x11, 0x12): online + active + main, and its "EDID" is ASCII filler —
+      vendor `0x756E6B6E` ("unkn"), product `0x76697274` ("virt"), serial 0, size 677×381 mm,
+      unit 0. It shows nothing and must never count as lit; `PortLinkIndex` treats any
+      EDID-less "external" as disconnected while the real ports are observable
+      (storms 2026-12-25/26, acceptance criterion 2).
+- [x] Port hot-plug nodes `IOPortTransportStateDisplayPort`: `HPD_State` 2 = cable present,
+      1 = absent, **0 observed during re-plug negotiation** (2026-12-26 13:59:41) — only
+      `== 2` means present. HPD reacts within one second of the plug move, when CG is
+      silent or lying.
+- [x] A pulled **USB-C** port removes its node entirely and it may come back under another
+      name (`Port-USB-C@2` → `@1`) — join ports to displays by EDID, never by port name.
+      A pulled **HDMI** port keeps its node with `HPD_State = 1`, usually with stale EDID
+      metadata but sometimes with the metadata gone — such a node is still an observable
+      port (an *anonymous* link) and keeps the phantom rule working even when it is the
+      only node left (2026-12-26).
+- [x] An anonymous node with `HPD_State = 2` is somebody's live cable — the EDID read lags
+      HPD on plug, so nothing may be called disconnected while it stands
+      (`PortLinkIndex`, tests 2026-12-26).
+- [x] During cable storms CG **may post no reconfiguration event at all**; the safety poll
+      in `DisplayInventory` (port HPD re-read every 2 s while we keep a display off) is
+      what makes the rescue independent of CG noticing. Measured 2026-12-26 14:08: both
+      cables out → phantom stamped disconnected → built-in lit again in **0.66 s**.
 - [ ] Built-in keyboard brightness media keys arrive as `NX_SYSDEFINED` subtype 8: ___.
       (Accessibility is needed for iTerm — see below)
 

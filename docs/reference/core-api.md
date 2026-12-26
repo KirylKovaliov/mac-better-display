@@ -98,6 +98,41 @@ Subscriber order:
 | `automation` | `TriggerEngine` via `ApplyCoordinator` | only after the hardware has been recomputed |
 | `ui` | `AppModel` | |
 
+Publishing is synchronous on the main actor: a subscriber that triggers a refresh re-enters
+the subscriber chain — whoever calls `refresh()` from a subscription needs a re-entry lock
+(the watchdog's `isRescuing`, born from a stack-overflow crash on 2026-12-26).
+
+## Cable presence (port HPD)
+
+`DisplayState.cablePresent: Bool?` answers «does the port hot-plug detect this display's
+cable?» — the only witness CG cannot fool during cable storms (`hardware.md`, 2026-12-25/26).
+`nil` means trust CG (built-in panel, platform without port nodes, an anonymous live port
+that could be this display), `false` means the panel is dark even while CG still lists it
+online+active. `DisplayState.isLit` requires `cablePresent != false` together with
+`.on` + online + (active or asleep); `PowerGuard`, `PowerWatchdog` and the store decide
+on `isLit`.
+
+```swift
+public struct PortLink: Sendable, Equatable {
+    public var vendorID: UInt32?          // PNP-packed `ManufacturerName` of the node
+    public var productID: UInt32?         // nil — anonymous node (HPD known, attribution isn't)
+    public var serialNumber: UInt32?
+    public var isCablePresent: Bool       // HPD_State == 2
+}
+public struct PortLinkIndex: Sendable, Equatable {
+    public init(_ links: [PortLink])                       // from IORegistryReading.portLinks()
+    public func cablePresent(for identity: DisplayIdentity) -> Bool?
+}
+```
+
+Join rules: built-in → nil; exact EDID (vendor, product, serial) → that port's HPD;
+unique same-model port → its HPD; ports observable but no node carries this EDID → false
+(a pulled USB-C port removes its node); no nodes at all → nil (feature off); EDID-less
+«external» → false (WindowServer's headless phantom), unless an anonymous node has a live
+cable — then nil. `DisplayInventory.refresh()` recomputes it per update and, while any
+display of ours is off, re-reads the ports every 2 s (`pollPortLinks()`) — CG may post no
+event for a physical unplug, a moved HPD forces the refresh itself.
+
 ## Display capabilities
 
 `DisplayCapabilities` is computed by `BrightnessRouter` from `DDCManager` and
@@ -240,10 +275,15 @@ public protocol DisabledDisplayRegistry: AnyObject {
     @discardableResult func remove(identity: DisplayIdentity) -> DisabledDisplayRecord?
     func removeAll()
     func updateDisplayID(_ id: CGDirectDisplayID, for identity: DisplayIdentity)
-    /// Drop records that the system has undone (reboot, mirror that moved away).
+    /// Drop records the system invalidated: a `.offMirrorDim` whose mirror moved away
+    /// while another display is lit. Never drops a `.offSkyLight` record mid-session —
+    /// macOS relists a disabled display without lighting it, so "back in the list"
+    /// proves nothing while the app runs.
     func reconcile(with snapshot: SystemSnapshot)
 }
 // Implementation: DisabledDisplaysStore (UserDefaults). Synthetic DisplayState — init(disabledRecord:).
+// Startup only: store.purgeRelitAfterLaunch(with:) drops records whose display is listed
+// again after a reboot (the reboot reset the off; the app restart is when we learn it).
 
 public final class PowerWatchdog {
     public init(hub:controller:registry:settings:refresh:)   // subscribes at .safety, first
@@ -261,6 +301,9 @@ public enum EmergencyReset {
 `SkyLightPowerController` via `ArrangementMath.makeMain` (the candidate is an external
 display; mirroring followers are skipped). The watchdog does no debouncing of its own:
 `DisplayInventory` already merges bursts of CG callbacks into one update per 300 ms.
+The rescue retries the enable up to three times a second apart (a single enable can fail
+transiently — `hardware.md` 2026-12-25), re-checking the snapshot between attempts, under
+the `isRescuing` lock: its own `refresh()` publishes through the hub it subscribes to.
 
 ## Geometry
 

@@ -66,7 +66,11 @@ auto-profile delay, but after coalescing the burst of events (300 ms):
 
 - if not a single display with `PowerState.on` that is active and connected remains
   (`.offMirrorDim` does not count as on) → turn the built-in on (or any disabled display,
-  if there is no built-in);
+  if there is no built-in); the lit test is `DisplayState.isLit`, which also rejects CG
+  ghosts and phantoms through port HPD (task 3.8);
+- the rescue retries the enable up to three times a second apart (a single enable right
+  after launch failed once with a transient CG error) and runs under a re-entry lock:
+  its own `refresh()` publishes through the hub it subscribes to;
 - after wake: compare the actual state with the intent in `DisabledDisplaysStore`; if the
   system returned the built-in and the external displays are in place — turn it off again
   (the behavior is controlled by the "Keep built-in off after sleep" setting, on by default);
@@ -101,6 +105,23 @@ auto-profile delay, but after coalescing the burst of events (300 ms):
   external displays, if the lid is closed, or if the method is unavailable.
 - Disabled displays are shown in the menu grayed out with a "Turn On" button.
 
+### 3.8 Cable presence via port HPD (added during acceptance)
+
+Acceptance criterion 2 failed on the first tries because **CG lies during cable storms**
+(`hardware.md`, storms of 2026-12-25/26): unplugged displays linger online+active as ghosts,
+and when nothing is left CG invents a headless phantom (vendor "unkn", product "virt") that
+looks lit. The truth is the electrical hot-plug state of the video ports:
+
+- `IORegistryReading.portLinks()` reads `IOPortTransportStateDisplayPort` nodes
+  (`HPD_State == 2` = cable present; nodes without EDID metadata stay *anonymous* links);
+- `PortLinkIndex` joins nodes to displays by EDID and answers `DisplayState.cablePresent`
+  (rules in `core-api.md`); `isLit` requires `cablePresent != false`;
+- `DisplayInventory` re-reads the ports every 2 s while we keep any display off
+  (`pollPortLinks()`) — CG may post no event at all for a physical unplug.
+
+Measured end-to-end on 2026-12-26 14:08: both cables out → phantom stamped disconnected →
+built-in lit again by the watchdog in **0.66 s**.
+
 ## Tests
 
 - `PowerGuardTests`: final state with no displays on, lid closed, `.offMirrorDim` does not
@@ -109,21 +130,31 @@ auto-profile delay, but after coalescing the burst of events (300 ms):
   does `makeMain`; turning off a display in a mirror first removes the mirror; a resolver
   without the symbol → `isAvailable == false`.
 - `PowerWatchdogTests` with fakes: external unplugged while the built-in is off → a turn-on
-  call; wake with an "off" intent → turning off again; setting disabled → nothing.
+  call; wake with an "off" intent → turning off again; setting disabled → nothing; ghosts
+  and the headless phantom do not block the rescue; a refresh that publishes must not
+  re-enter the rescue (the 2026-12-26 stack overflow).
 - `DisabledDisplaysStoreTests`: saving, restoring, clearing after a reboot.
+- `PortLinkIndexTests`: all join rules (task 3.8), anonymous nodes, node parsing,
+  PNP vendor packing.
+- `DisplayInventoryTests`: the safety poll refreshes only when the port state moved and
+  only while we keep a display off.
 
 ## Acceptance criteria
 
-- [ ] **[user]** The built-in turns off from the menu, windows move to the external displays,
-      the built-in is gone from System Settings → Displays; it turns back on with the previous mode.
-- [ ] **[user]** Built-in off → both external cables unplugged → the built-in
-      lights up by itself in ≤ 2 s.
-- [ ] **[user]** Sleep and wake do not bring the built-in back (with the setting enabled).
-- [ ] **[user]** Launching with Option held turns everything back on.
-- [ ] **[user]** "Quit" from the menu with the built-in off turns it back on
-      (with `reenableOnQuit`).
-- [ ] If `CGSConfigureDisplayEnabled` is unavailable (a test with a `SymbolResolver` that
-      returns `nil`), the fallback method is used, the app does not crash.
+- [x] **[user]** The built-in turns off from the menu, windows move to the external displays,
+      the built-in is gone from System Settings → Displays; it turns back on with the previous
+      mode (confirmed by the user during acceptance).
+- [x] **[user]** Built-in off → both external cables unplugged → the built-in
+      lights up by itself in ≤ 2 s (2026-12-26, measured 0.66 s; required task 3.8).
+- [x] **[user]** Sleep and wake do not bring the built-in back (with the setting enabled)
+      (confirmed by the user during acceptance).
+- [x] **[user]** Launching with Option held turns everything back on (confirmed by the user
+      during acceptance).
+- [x] **[user]** "Quit" from the menu with the built-in off turns it back on
+      (with `reenableOnQuit`) (confirmed by the user during acceptance).
+- [x] If `CGSConfigureDisplayEnabled` is unavailable (a test with a `SymbolResolver` that
+      returns `nil`), the fallback method is used, the app does not crash
+      (`missingSymbolDisablesThePath`, controller fallback selection tests).
 
 ## Pitfalls
 
@@ -135,3 +166,9 @@ auto-profile delay, but after coalescing the burst of events (300 ms):
 - The burst of reconfiguration events after turning off may briefly show "zero displays".
   The watchdog must not turn the built-in back on because of an intermediate snapshot:
   check the state after event coalescing (300 ms), but before the auto-profile delay.
+- CG may post **no** reconfiguration event for a physical unplug — a watchdog fed only by
+  events can sleep through the darkness; the 2 s HPD poll (task 3.8) is the fix.
+- `SnapshotHub.publish` is synchronous, so a subscriber that triggers a refresh re-enters
+  itself: without the rescue lock one dark snapshot recursed
+  `startRescue → refresh → publish → snapshotChanged → …` until the stack overflowed
+  (crash 2026-12-26 13:59, regression-tested).

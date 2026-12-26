@@ -12,16 +12,16 @@ source of truth for types and `PLAN.md` for decisions; fix the discrepancy in th
 
 ## Current state
 
-Phase 2 is complete (branch `phase-2-modes`): `ModeCatalog` (grouping by "looks like",
-HiDPI by default, duplicates and refresh rates), `ModeController` (CG transaction,
-typed errors), the shared `PendingChange` (confirmation with a 15-second revert, one
-active change at a time), `ArrangementMath.normalize/makeMain`, confirmation panels on
-the changed display, the "Resolution"/"Refresh Rate" menus — accepted by the user
-(2026-12-22, including the timeout revert and mode persistence after "Keep" and
-reconnection). 71 tests. Facts about modes — in `hardware.md`, section "Verified in
-phase 2". Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not been
-created. Next step: [phase 3](docs/phases/03-builtin-power.md) — at the start of the
-phase, run the deferred display-disconnect spikes with the user present.
+Phase 3 is complete (branch `phase-3-builtin-power`): power-off of any display via SkyLight
+with a mirror-dim fallback, `DisabledDisplaysStore` (records go stale only at reboot),
+`PowerGuard`, `PowerWatchdog` (rescue with retries and a re-entry lock, wake
+reconciliation), emergency reset, menu toggle, and cable-presence detection from port HPD
+(`PortLinkIndex`/`pollPortLinks`) — CG lies during cable storms (ghosts, headless
+"unkn/virt" phantom; facts in `hardware.md`). All acceptance criteria confirmed by the
+user (2026-12-26: last-external unplug → built-in relit by the watchdog in 0.66 s).
+141 tests. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not been
+created. Next step: [phase 4](docs/phases/04-ddc-and-brightness.md) — DDC/CI brightness
+and volume.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 
