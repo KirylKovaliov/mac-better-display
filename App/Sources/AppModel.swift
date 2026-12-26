@@ -16,6 +16,11 @@ final class AppModel {
     let settings = AppSettings()
     private(set) var hasDisabledDisplays = false
 
+    /// Profiles storage (`Application Support/MacBetterDisplay/profiles.json`).
+    let profileStore: ProfileStore
+    /// Every profile application — menu or trigger — goes through the coordinator.
+    let profileCoordinator: ApplyCoordinator
+
     private let inventory: DisplayInventory
     private let modeController: ModeController
     private let powerStore: DisabledDisplaysStore
@@ -24,6 +29,13 @@ final class AppModel {
     private let ddcManager: DDCManager
     private let gammaDimmer: GammaDimmer
     private let brightnessRouter: BrightnessRouter
+    private let triggerRunner: TriggerRunner
+    private let displaySetSource: DisplaySetSource
+    private let lidSource: LidSource
+    private let powerSourceSource: PowerSourceSource
+    private let appLaunchSource = AppLaunchSource()
+    /// `NSWorkspace.didWakeNotification` forwarded into the trigger pipeline.
+    private let wakeEvents = EventPublisher()
     private var subscription: SubscriptionToken?
     private var wakeObserver: NSObjectProtocol?
     private var sleepObservers: [NSObjectProtocol] = []
@@ -45,6 +57,19 @@ final class AppModel {
         gammaDimmer = GammaDimmer(hub: inv.hub)
         brightnessRouter = BrightnessRouter(hub: inv.hub, inventory: inv, ddc: ddcManager,
                                             gamma: gammaDimmer, settings: settings)
+        profileStore = ProfileStore()
+        let applier = ProfileApplier(system: system, power: powerController, snapshots: inv,
+                                     waiter: HubReconfigurationWaiter(hub: inv.hub),
+                                     brightness: brightnessRouter, volume: ddcManager,
+                                     settings: settings)
+        profileCoordinator = ApplyCoordinator(applier: applier)
+        displaySetSource = DisplaySetSource(hub: inv.hub)
+        lidSource = LidSource(hub: inv.hub)
+        powerSourceSource = PowerSourceSource(hub: inv.hub)
+        triggerRunner = TriggerRunner(coordinator: profileCoordinator, store: profileStore,
+                                      snapshots: inv, settings: settings,
+                                      sources: [displaySetSource, lidSource, powerSourceSource,
+                                               appLaunchSource, wakeEvents])
     }
 
     /// Called from the app delegate once the app finished launching.
@@ -72,6 +97,10 @@ final class AppModel {
             }
         }
         inventory.start()
+        // Triggers last: the store and the first snapshot are ready, the launch
+        // event can then consult both (docs/phases/05 §5.6).
+        triggerRunner.start()
+        appLaunchSource.launched()
         // A reboot resets the system-side off, so a record whose display came back is
         // stale (task 3.6); dropping it and refreshing re-stamps the panel as lit
         // before the UI settles on the wrong picture.
@@ -86,6 +115,12 @@ final class AppModel {
     /// without the watchdog running, a disabled built-in could leave the user in the
     /// dark after the externals are unplugged — re-enable on quit unless disabled.
     func shutdown() {
+        triggerRunner.stop()
+        displaySetSource.stop()
+        lidSource.stop()
+        powerSourceSource.stop()
+        appLaunchSource.stop()
+        wakeEvents.finish()
         watchdog.stop()
         brightnessRouter.stop()
         brightnessRouter.onLevelChange = nil
@@ -154,7 +189,11 @@ final class AppModel {
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.watchdog.systemDidWake() }
+            Task { @MainActor in
+                guard let self else { return }
+                self.wakeEvents.send(.systemDidWake)  // into the trigger pipeline too
+                self.watchdog.systemDidWake()
+            }
         }
     }
 
@@ -268,6 +307,65 @@ final class AppModel {
         }
         return String(format: NSLocalizedString("Display %@", comment: "fallback display name"),
                       "0x" + String(display.id, radix: 16, uppercase: true))
+    }
+
+    // MARK: - Profiles (phase 5)
+
+    /// Global «Auto-apply profiles» switch: pauses both auto-apply and rules
+    /// (docs/phases/05 §5.8).
+    var autoApplyEnabled: Bool {
+        get { settings.bool(forKey: AppSettings.Key.autoApplyEnabled, default: true) }
+        set { settings.set(newValue, forKey: AppSettings.Key.autoApplyEnabled) }
+    }
+
+    /// The profile that is the current state right now (menu «current» marker,
+    /// docs/phases/05 §5.8): exact identity match *and* an empty
+    /// `ProfileVerifier` diff. The last manually applied profile wins ties.
+    func currentProfileID() -> UUID? {
+        var exact: [UUID] = []
+        for profile in profileStore.profiles {
+            guard case .exact(let assignment) = DisplayMatcher.match(profile: profile,
+                                                                      snapshot: snapshot)
+            else { continue }
+            guard ProfileVerifier.diff(profile: profile, assignment: assignment,
+                                       snapshot: snapshot).isEmpty
+            else { continue }
+            exact.append(profile.id)
+        }
+        if let last = profileCoordinator.lastAppliedProfileID, exact.contains(last) {
+            return last
+        }
+        return exact.first
+    }
+
+    /// Menu click on a profile (docs/phases/05 §5.8): the coordinator adds the
+    /// Keep/Revert confirmation for manual applies itself.
+    func applyProfile(_ profile: Profile) {
+        Task {
+            do {
+                _ = try await profileCoordinator.apply(profile, reason: .manualMenu)
+            } catch {
+                Log.profiles.error("Menu apply failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    /// «Save Current as Profile…»: brightness/volume come from the live slider
+    /// caches; displays are taken from the snapshot by `ProfileCapture`.
+    @discardableResult
+    func saveCurrentAsProfile(name: String, autoApply: Bool,
+                              includeBrightness: Bool = true) -> Profile? {
+        let profile = ProfileCapture.make(name: name, autoApply: autoApply, from: snapshot,
+                                          brightness: brightnessLevels, volume: volumeLevels,
+                                          options: CaptureOptions(
+                                              includeBrightness: includeBrightness,
+                                              includeVolume: includeBrightness))
+        return profileStore.save(profile: profile) ? profile : nil
+    }
+
+    @discardableResult
+    func deleteProfile(_ id: UUID) -> Bool {
+        profileStore.deleteProfile(id: id)
     }
 
     /// `CGDirectDisplayID` behind an `NSScreen` (the `NSScreenNumber` device key).

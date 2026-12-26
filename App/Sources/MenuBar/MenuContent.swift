@@ -29,6 +29,8 @@ struct MenuContent: View {
                         DisplaySection(display: display)
                         if index < displays.count - 1 { Divider() }
                     }
+                    Divider()
+                    ProfilesSection()
                 }
                 // A MenuBarExtra(.window) window sizes itself to the content's ideal height,
                 // and a ScrollView reports an ideal height of zero: with `.frame(maxHeight:)`
@@ -97,6 +99,136 @@ struct MenuContent: View {
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             diagnosticsCopied = false
+        }
+    }
+}
+
+/// Profiles list, «Save Current as Profile…» and the global auto-apply switch
+/// (docs/phases/05 §5.8). The «current» marker is `ProfileVerifier`'s empty diff
+/// over an exact identity match, computed by the model on every render.
+private struct ProfilesSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var showSaveSheet = false
+
+    var body: some View {
+        @Bindable var model = model
+        let profiles = model.profileStore.profiles
+        let current = model.currentProfileID()
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text("Profiles")
+                    .font(.headline)
+                Spacer()
+                Toggle("Auto-apply profiles", isOn: $model.autoApplyEnabled)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(.callout)
+            }
+            if profiles.isEmpty {
+                Text("No profiles yet")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(profiles) { profile in
+                    Button {
+                        model.applyProfile(profile)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: profile.id == current
+                                  ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(profile.id == current ? Color.accentColor
+                                                                       : Color.secondary)
+                            Text(profile.name)
+                            if profile.autoApply {
+                                Text("Auto")
+                                    .font(.caption2)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button {
+                showSaveSheet = true
+            } label: {
+                Label("Save Current as Profile…", systemImage: "plus.circle")
+            }
+        }
+        .padding(10)
+        .sheet(isPresented: $showSaveSheet) {
+            SaveProfileSheet()
+        }
+    }
+}
+
+/// The capture dialog (docs/phases/05 §5.8): name, «include brightness»,
+/// «auto-apply». The default name is app-side text; DisplayCore only knows the
+/// snapshot.
+private struct SaveProfileSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var includeBrightness = true
+    @State private var autoApply = false
+    @FocusState private var nameFocused: Bool
+
+    init() {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        _name = State(initialValue: String(
+            format: NSLocalizedString("Profile — %@", comment: "default profile name"),
+            formatter.string(from: .now)
+        ))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Save Current as Profile")
+                .font(.headline)
+            TextField("Name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .focused($nameFocused)
+                .onSubmit(save)
+            Toggle("Include brightness and volume", isOn: $includeBrightness)
+            Toggle("Auto-apply this profile", isOn: $autoApply)
+            Text(includedSummary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { save() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(14)
+        .frame(width: 360)
+        .onAppear { nameFocused = true }
+    }
+
+    /// What the capture will store: the physically connected displays
+    /// (`ProfileCapture` saves exactly those).
+    private var includedSummary: String {
+        let names = DisplayMatcher.connectedDisplays(model.snapshot)
+            .map { model.displayName(for: $0) }
+        return String(format: NSLocalizedString("Displays: %@", comment: "save profile sheet"),
+                      names.joined(separator: ", "))
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if model.saveCurrentAsProfile(name: trimmed, autoApply: autoApply,
+                                      includeBrightness: includeBrightness) != nil {
+            dismiss()
         }
     }
 }

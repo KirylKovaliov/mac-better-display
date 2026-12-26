@@ -21,6 +21,36 @@
         }
       }
     },
+    "Auto": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Авто"
+          }
+        }
+      }
+    },
+    "Auto-apply profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоприменение профилей"
+          }
+        }
+      }
+    },
+    "Auto-apply this profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применять этот профиль автоматически"
+          }
+        }
+      }
+    },
     "Brightness": {
       "localizations": {
         "ru": {
@@ -47,6 +77,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Встроенный дисплей"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отмена"
           }
         }
       }
@@ -112,6 +152,16 @@
         }
       }
     },
+    "Displays: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дисплеи: %@"
+          }
+        }
+      }
+    },
     "Emergency Reset": {
       "localizations": {
         "ru": {
@@ -158,6 +208,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Неактивен"
+          }
+        }
+      }
+    },
+    "Include brightness and volume": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранять яркость и громкость"
           }
         }
       }
@@ -237,6 +297,16 @@
         }
       }
     },
+    "Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя"
+          }
+        }
+      }
+    },
     "No current mode": {
       "localizations": {
         "ru": {
@@ -257,6 +327,16 @@
         }
       }
     },
+    "No profiles yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профилей пока нет"
+          }
+        }
+      }
+    },
     "Power": {
       "localizations": {
         "ru": {
@@ -273,6 +353,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Управление питанием недоступно в этой версии macOS"
+          }
+        }
+      }
+    },
+    "Profile — %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль — %@"
+          }
+        }
+      }
+    },
+    "Profiles": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили"
           }
         }
       }
@@ -353,6 +453,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Откат через %lld с"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить"
+          }
+        }
+      }
+    },
+    "Save Current as Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить текущее как профиль"
+          }
+        }
+      }
+    },
+    "Save Current as Profile…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить текущее как профиль…"
           }
         }
       }

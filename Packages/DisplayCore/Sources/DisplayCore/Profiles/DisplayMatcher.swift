@@ -49,7 +49,7 @@ public enum DisplayMatcher {
 
     /// The connected displays matching participates in (physical presence: ghosts with
     /// `cablePresent == false` are out; disabled and mirrored displays are in).
-    static func connectedDisplays(_ snapshot: SystemSnapshot) -> [DisplayState] {
+    public static func connectedDisplays(_ snapshot: SystemSnapshot) -> [DisplayState] {
         snapshot.displays.filter { $0.cablePresent != false }
     }
 

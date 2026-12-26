@@ -12,17 +12,16 @@ source of truth for types and `PLAN.md` for decisions; fix the discrepancy in th
 
 ## Current state
 
-Phase 4 is complete (branch `phase-4-ddc-and-brightness`): DDC/CI stack (`DDCPacket`,
-`IOAVServiceTransport`, `DDCChannel` actor with coalescing/retries, `DDCManager` with
-capability reads), built-in brightness via DisplayServices, `GammaDimmer` fallback,
-`BrightnessRouter` (method choice + overrides, built-in sync with offsets, sleep-pause),
-menu sliders with live echo between all displays, volume + mute, minimal Settings form.
-Contrast 0x12 deliberately unused (LG replies an ambient value, hardware.md). All
-acceptance criteria confirmed by the user (2026-12-26); the one-LG-darker complaint was
-diagnosed as monitor-side (hardware.md). `IOAVServiceStartSession` does not exist on
-macOS 27 and is not needed (private-apis.md). 173 tests. Signing is still ad-hoc:
-`Config/Local.xcconfig` with a Team ID has not been created. Next step:
-[phase 5](docs/phases/05-profiles-and-triggers.md) — profiles and triggers.
+Phase 5 is complete (branch `phase-5-profiles-and-triggers`): profiles (`Profile`/
+`DisplayConfig` model, `ProfileStore` with migrations/import/export, capture, matcher,
+planner, verifier), staged applier with confirmation and verify-retry through
+`ApplyCoordinator`, event sources (`DisplaySetSource`, `LidSource`, `PowerSourceSource`,
+`AppLaunchSource`, wake forwarding), pure `TriggerEngine` + `TriggerRunner` (debounce,
+cooldown, suppression), menu Profiles section with save sheet and auto-apply toggle.
+244 tests. `CGDisplaySetDisplayMain` does not exist on macOS 27 (private-apis.md) —
+main-display promotion is skipped. Acceptance criteria marked **[user]** are pending
+confirmation by a human. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID
+has not been created. Next step: [phase 6](docs/phases/06-hotkeys.md) — hotkeys.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 

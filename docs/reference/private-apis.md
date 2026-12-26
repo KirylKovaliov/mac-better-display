@@ -173,6 +173,22 @@ logs a missing symbol as an error, and two fake errors per launch pollute the co
 
 Protocol details and service-to-display matching: `ddc.md`.
 
+## IOKit: lid (clamshell) notifications
+
+`LidSource` subscribes with `IOServiceAddInterestNotification(kIOGeneralInterest)` on
+`IOPMrootDomain`. Findings (macOS 27.3, 2026-12-26):
+
+- `kIOPMMessageClamshellStateChange` **does not exist in the SDK** (not in
+  `IOPMLib.h`, not exported). There is no message constant to filter on, so the source
+  re-reads `AppleClamshellState` from `IOPMrootDomain` on *every* interest message and
+  emits only when the value actually flipped; hub snapshots reconcile a missed edge.
+- Swift imports the interest callback **without** the C `target` argument:
+  `(refcon, service, messageType, messageArgument)`.
+- There is no `IOServiceRemoveInterestNotification` in scope: the token is an
+  `io_object_t`, `IOObjectRelease(token)` removes the subscription.
+- Feeding `IONotificationPortGetRunLoopSource` to `CFRunLoopGetMain()` lets the C
+  callback use `MainActor.assumeIsolated`.
+
 ## Public APIs that are easy to mistake for private ones
 
 - `CGDisplayCreateUUIDFromDisplayID` — public, declared in ColorSync
