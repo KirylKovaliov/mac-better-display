@@ -99,6 +99,11 @@ All found via `dlsym`, except where noted:
       (read 0.333, write 0.6 → back). `DisplayServicesCanChangeBrightness` = true.
       The built-in display does not respond to DDC/CI (readers return zeros) — built-in
       brightness only via DisplayServices.
+- [x] Finding (2026-12-26): one LG visually looks darker than the other with both at
+      DDC 100/100 and byte-identical neutral transfer tables (`mbd-probe gamma get`).
+      The difference is monitor-side — LG keeps OSD picture settings per input, and the
+      two units are interface variants (product IDs 7706/7707) — not an app bug.
+      To rule out software: `mbd-probe ddc get <id> 0x10` + `mbd-probe gamma get <id>`.
 - [x] Full `EDID UUID` strings of both LGs saved in `Fixtures/edid-uuid.txt`
       (the serial fields are zeroed by the monitor itself).
 - [x] Monitor audio devices in CoreAudio: two devices with the same name
