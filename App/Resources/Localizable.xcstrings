@@ -330,12 +330,12 @@
         }
       }
     },
-    "Turn off the built-in display": {
+    "Turn off this display": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выключить встроенный экран"
+            "value": "Выключить этот экран"
           }
         }
       }

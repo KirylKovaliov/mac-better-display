@@ -41,7 +41,7 @@ struct MenuContent: View {
             actions
                 .padding(8)
         }
-        .frame(width: 340)
+        .frame(width: 460)
     }
 
     private var actions: some View {
@@ -139,9 +139,7 @@ private struct DisplaySection: View {
                 HStack(spacing: 8) {
                     resolutionMenu
                     refreshMenu
-                    if display.identity.isBuiltin {
-                        powerToggle
-                    }
+                    powerToggle
                 }
                 .fixedSize()
             } else {
@@ -159,8 +157,8 @@ private struct DisplaySection: View {
 
     // MARK: - Power
 
-    /// «Включён» switch for the built-in panel (docs/phases/03-builtin-power.md, 3.7):
-    /// clicking turns the panel off; re-enabling lives on the grayed-out section below.
+    /// Power switch for any display (docs/phases/03-builtin-power.md, 3.7): clicking
+    /// turns it off; re-enabling lives on the grayed-out section below.
     private var powerToggle: some View {
         let block = model.disablingBlock(for: display)
         return Button {
@@ -184,7 +182,7 @@ private struct DisplaySection: View {
             NSLocalizedString("Connect an external display first",
                               comment: "disabled power toggle")
         case nil:
-            NSLocalizedString("Turn off the built-in display", comment: "power toggle help")
+            NSLocalizedString("Turn off this display", comment: "power toggle help")
         }
     }
 
