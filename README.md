@@ -24,3 +24,10 @@ scripts/test.sh                # tests for Packages/DisplayCore
 Signing defaults to ad-hoc. For Personal Team signing (required for stable
 Accessibility permissions), copy `Config/Local.xcconfig.example` to
 `Config/Local.xcconfig` and fill in your Team ID.
+
+## Notes
+
+- Software dimming uses display transfer tables (gamma). Quitting the app restores the
+  original tables; if the app crashes, the modified tables stay until the next display
+  reconfiguration (reconnect or reboot). Software dimming can also conflict with
+  Night Shift or f.lux — the last writer wins.
