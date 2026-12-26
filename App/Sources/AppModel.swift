@@ -54,6 +54,11 @@ final class AppModel {
         watchdog.start()
         ddcManager.start()
         gammaDimmer.start()
+        brightnessRouter.onLevelChange = { [weak self] identity, level in
+            // Echo applied levels into the observable dictionary so every slider moves.
+            guard let self, self.brightnessLevels[identity] != level else { return }
+            self.brightnessLevels[identity] = level
+        }
         brightnessRouter.start()
         subscription = inventory.hub.subscribe(.ui) { [weak self] change in
             guard let self else { return }
@@ -83,6 +88,7 @@ final class AppModel {
     func shutdown() {
         watchdog.stop()
         brightnessRouter.stop()
+        brightnessRouter.onLevelChange = nil
         ddcManager.stop()
         // Quitting must give the factory gamma back (docs/phases/04, acceptance).
         gammaDimmer.restoreAll()
@@ -171,13 +177,23 @@ final class AppModel {
 
     // MARK: - Brightness (phase 4)
 
+    /// Live slider values keyed by display identity: updated on every applied change
+    /// (this display's slider, «All displays», sync, hotkeys) so all rows agree.
+    private(set) var brightnessLevels: [DisplayIdentity: Double] = [:]
+    private(set) var volumeLevels: [DisplayIdentity: Double] = [:]
+
     func brightnessMethod(for display: DisplayState) -> BrightnessMethod {
         brightnessRouter.method(for: display)
     }
 
-    /// Current level for a menu slider; DDC reads come from the channel cache.
-    func brightnessLevel(of display: DisplayState) async -> Double? {
-        await brightnessRouter.brightness(of: display)
+    /// Current level of a display for its slider; loads from the caches once per appear.
+    func brightnessLevel(of display: DisplayState) -> Double? {
+        brightnessLevels[display.identity]
+    }
+
+    func reloadBrightness(for display: DisplayState) async {
+        guard let value = await brightnessRouter.brightness(of: display) else { return }
+        if brightnessLevels[display.identity] != value { brightnessLevels[display.identity] = value }
     }
 
     func setBrightness(_ level: Double, for display: DisplayState) {
@@ -194,12 +210,18 @@ final class AppModel {
             ?? snapshot.displays.first { brightnessRouter.method(for: $0) != .none }
     }
 
-    func volumeLevel(of display: DisplayState) async -> Double? {
-        await ddcManager.cachedFraction(.volume, for: display.identity)
+    func volumeLevel(of display: DisplayState) -> Double? {
+        volumeLevels[display.identity]
+    }
+
+    func reloadVolume(for display: DisplayState) async {
+        guard let value = await ddcManager.cachedFraction(.volume, for: display.identity) else { return }
+        if volumeLevels[display.identity] != value { volumeLevels[display.identity] = value }
     }
 
     func setVolume(_ level: Double, for display: DisplayState) {
         ddcManager.setVolume(level, for: display.identity)
+        volumeLevels[display.identity] = level  // optimistic echo; the menu shows the set value
     }
 
     func setMute(_ muted: Bool, for display: DisplayState) {

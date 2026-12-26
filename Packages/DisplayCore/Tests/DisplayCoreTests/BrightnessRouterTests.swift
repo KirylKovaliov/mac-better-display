@@ -145,6 +145,30 @@ struct BrightnessRouterTests {
         #expect(env.panel.values[1] == 0.7)
     }
 
+    @Test func levelEchoCoversAllDisplaysAndSync() async {
+        let env = makeEnvironment(syncEnabled: true)
+        let builtin = makePowerDisplay(1, builtin: true)
+        let lg = makePowerDisplay(2)
+        env.panel.values[1] = 0.5
+        var echoes: [(identity: DisplayIdentity, level: Double)] = []
+        env.router.onLevelChange = { identity, level in echoes.append((identity, level)) }
+        publish(env.hub, [builtin, lg])
+        await waitFor { env.manager.support(for: lg.identity)?.brightness != nil }
+
+        // «All displays» must echo every display, not just the master (menu sliders).
+        env.router.setBrightnessForAll(0.4)
+        #expect(echoes.contains { $0.identity == builtin.identity && abs($0.level - 0.4) < 0.001 })
+        #expect(echoes.contains { $0.identity == lg.identity && abs($0.level - 0.4) < 0.001 })
+
+        // The built-in moves (system keys) → the sync tick echoes the external's new level.
+        echoes = []
+        env.panel.values[1] = 0.8
+        env.router.syncTick()
+        #expect(echoes.contains { $0.identity == builtin.identity && abs($0.level - 0.8) < 0.001 })
+        #expect(echoes.contains { $0.identity == lg.identity && abs($0.level - 0.8) < 0.001 })
+        env.router.stop()
+    }
+
     @Test func syncWithBuiltinAppliesAndReanchorsOffsets() async {
         let env = makeEnvironment(syncEnabled: true)
         let builtin = makePowerDisplay(1, builtin: true)

@@ -29,6 +29,11 @@ public final class BrightnessRouter {
     private let gamma: GammaDimmer
     private let settings: AppSettings
 
+    /// Echo of every applied level (user drag, «All displays», sync tick, hotkey step)
+    /// so the menu sliders of *other* displays move too; the app keeps its observable
+    /// copy in sync through this callback (task 4.7).
+    public var onLevelChange: ((DisplayIdentity, Double) -> Void)?
+
     private var snapshot = SystemSnapshot.empty
     private var token: SubscriptionToken?
     private var syncTimer: Timer?
@@ -135,7 +140,7 @@ public final class BrightnessRouter {
         let level = min(max(value, 0), 1)
         switch method(for: display) {
         case .none:
-            break
+            return
         case .displayServices:
             panel.setBrightness(Float(level), for: display.id)
         case .ddc:
@@ -144,6 +149,7 @@ public final class BrightnessRouter {
         case .gamma:
             gamma.setBrightness(level, for: display.id)
         }
+        onLevelChange?(display.identity, level)
     }
 
     /// The shared «All displays» menu slider (task 4.7).
@@ -187,10 +193,12 @@ public final class BrightnessRouter {
     /// Public for the tests; in the app the 1 s timer above calls it.
     public func syncTick() {
         guard !screensAsleep,
-              settings.bool(forKey: AppSettings.Key.syncBrightnessWithBuiltin),
               let builtin = snapshot.displays.first(where: { $0.identity.isBuiltin }),
               let value = panel.brightness(for: builtin.id) else { return }
         let level = Double(value)
+        // The built-in slider follows the system brightness keys even with sync off.
+        onLevelChange?(builtin.identity, level)
+        guard settings.bool(forKey: AppSettings.Key.syncBrightnessWithBuiltin) else { return }
         defer { lastBuiltinBrightness = level }
         if let last = lastBuiltinBrightness, abs(level - last) <= 0.005 { return }
         let offsets = syncOffsets()

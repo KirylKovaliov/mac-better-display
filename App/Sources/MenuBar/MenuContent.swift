@@ -341,8 +341,10 @@ private struct DisplaySection: View {
 }
 
 /// Brightness/volume slider rows (docs/phases/04-ddc-and-brightness.md, task 4.7).
-/// Values load from the caches once per appear; the write path goes through
-/// `BrightnessRouter`/`DDCChannel`, which coalesces drag events on the DDC bus.
+/// Values live in `AppModel` dictionaries: loaded from the caches on appear and kept
+/// fresh by the router's level echo, so «All displays» and sync move every slider.
+/// The write path goes through `BrightnessRouter`/`DDCChannel`, which coalesces drag
+/// events on the DDC bus.
 private struct SliderRow: View {
     var systemImage: String
     var title: String?
@@ -370,24 +372,18 @@ private struct SliderRow: View {
 
 private struct AllDisplaysRow: View {
     @Environment(AppModel.self) private var model
-    @State private var level: Double = 1
-    @State private var loaded = false
 
     var body: some View {
+        let master = model.brightnessMasterDisplay
         SliderRow(systemImage: "sun.max",
                   title: NSLocalizedString("All displays", comment: "shared brightness slider"),
-                  level: $level)
+                  level: Binding(
+                      get: { master.flatMap { model.brightnessLevel(of: $0) } ?? 1 },
+                      set: { model.setBrightnessForAll($0) }
+                  ))
             .padding(10)
-            .onChange(of: level) { _, newValue in
-                if loaded { model.setBrightnessForAll(newValue) }
-            }
-            .task(id: model.brightnessMasterDisplay?.id) {
-                loaded = false
-                if let master = model.brightnessMasterDisplay,
-                   let value = await model.brightnessLevel(of: master) {
-                    level = value
-                }
-                loaded = true
+            .task(id: master?.id) {
+                if let master { await model.reloadBrightness(for: master) }
             }
     }
 }
@@ -395,13 +391,14 @@ private struct AllDisplaysRow: View {
 private struct BrightnessRow: View {
     @Environment(AppModel.self) private var model
     let display: DisplayState
-    @State private var level: Double = 1
-    @State private var loaded = false
 
     var body: some View {
         SliderRow(systemImage: "sun.max",
                   title: nil,
-                  level: $level,
+                  level: Binding(
+                      get: { model.brightnessLevel(of: display) ?? 1 },
+                      set: { model.setBrightness($0, for: display) }
+                  ),
                   trailing: AnyView(
                       Text(methodLabel)
                           .font(.caption2)
@@ -409,13 +406,8 @@ private struct BrightnessRow: View {
                           .padding(.vertical, 2)
                           .background(.quaternary, in: Capsule())
                   ))
-            .onChange(of: level) { _, newValue in
-                if loaded { model.setBrightness(newValue, for: display) }
-            }
             .task(id: display.id) {
-                loaded = false
-                level = await model.brightnessLevel(of: display) ?? 1
-                loaded = true
+                await model.reloadBrightness(for: display)
             }
     }
 
@@ -433,15 +425,16 @@ private struct BrightnessRow: View {
 private struct VolumeRow: View {
     @Environment(AppModel.self) private var model
     let display: DisplayState
-    @State private var level: Double = 1
-    @State private var loaded = false
 
     private var muted: Bool { display.capabilities.ddc?.mute == true }
 
     var body: some View {
         SliderRow(systemImage: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                   title: nil,
-                  level: $level,
+                  level: Binding(
+                      get: { model.volumeLevel(of: display) ?? 1 },
+                      set: { model.setVolume($0, for: display) }
+                  ),
                   trailing: AnyView(
                       Button {
                           model.setMute(!muted, for: display)
@@ -451,13 +444,8 @@ private struct VolumeRow: View {
                       .help(muted ? NSLocalizedString("Unmute", comment: "volume row")
                                   : NSLocalizedString("Mute", comment: "volume row"))
                   ))
-            .onChange(of: level) { _, newValue in
-                if loaded { model.setVolume(newValue, for: display) }
-            }
             .task(id: display.id) {
-                loaded = false
-                level = await model.volumeLevel(of: display) ?? 1
-                loaded = true
+                await model.reloadVolume(for: display)
             }
     }
 }
