@@ -288,6 +288,52 @@ transaction reverts to the «before» state best-effort and throws `ApplyError.r
 `autoApply` only takes `MatchResult.exact`; other reasons apply partial matches and
 report `missing`/`extra` in the `ApplyReport`.
 
+## Triggers
+
+```swift
+public enum SystemEvent: Sendable, Equatable {
+    case displaysReconfigured
+    case lidOpened, lidClosed
+    case powerSourceChanged(PowerSource)
+    case screensDidSleep, screensDidWake, systemDidWake
+    case appLaunched
+}
+
+@MainActor
+public protocol EventSource: AnyObject {
+    var events: AsyncStream<SystemEvent> { get }
+}
+
+/// The decision, pure: event + snapshot + profiles + rules + recent firings in,
+/// decision out.
+public enum TriggerEngine {
+    public struct Input: Sendable { … }        // event, now, snapshot, profiles, rules,
+                                               // autoApplyEnabled, lastAppliedProfileID,
+                                               // lastFiredAt, ruleCooldown
+    public static func decide(_ input: Input) -> TriggerDecision
+}
+
+@MainActor
+public final class TriggerRunner {
+    public init(coordinator: ApplyCoordinator, store: ProfileStore,
+                snapshots: any SnapshotProviding, settings: AppSettings,
+                sources: [any EventSource])
+    public func start(); public func stop()
+}
+```
+
+Sources (all in `Triggers/`): `DisplaySetSource` (hub, signature changes, skips
+`causedByApply`), `LidSource` (`IOPMrootDomain` interest notification; re-reads
+`AppleClamshellState` on every message — the SDK has no clamshell message constant —
+and reconciles on hub snapshots), `PowerSourceSource` (`IOPSNotificationCreateRunLoopSource`
++ the same reconcile), `AppLaunchSource` (once). The App forwards `NSWorkspace` wake
+through its own `EventSource` (`EventPublisher` is the shared stream plumbing).
+
+`TriggerRunner` owns everything time-shaped the pure engine cannot: the
+`autoApplyDelaySeconds` (1.5 s) quiet period before reacting to
+`displaysReconfigured`, dropping events during an apply and inside the coordinator's
+suppression tail, and recording firings for the engine's 5 s per-rule cooldown.
+
 ## Power
 
 ```swift
