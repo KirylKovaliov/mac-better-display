@@ -43,7 +43,8 @@ public final class CGDisplaySystem: DisplaySystem {
             serialNumber: CGDisplaySerialNumber(id),
             coreDisplay: location ?? CoreDisplayInfo(),
             framebuffer: location?.displayLocation.flatMap { registry.framebufferInfo(for: $0) },
-            currentMode: CGDisplayCopyDisplayMode(id).map(Self.modeInfo)
+            currentMode: CGDisplayCopyDisplayMode(id).map(Self.modeInfo),
+            isAsleep: CGDisplayIsAsleep(id) != 0
         )
     }
 

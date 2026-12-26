@@ -70,7 +70,7 @@ public final class PowerController {
             return .lidClosed
         }
         let hasOther = snapshot.displays.contains {
-            $0.id != display.id && $0.powerState == .on && $0.isActive && $0.isOnline
+            $0.id != display.id && $0.isLit
         }
         return hasOther ? nil : .noOtherDisplay
     }
@@ -126,7 +126,11 @@ public final class PowerController {
                         in snapshot: SystemSnapshot) -> Result<Void, Failure> {
         let record = registry.record(for: displayID)
             ?? snapshot.display(displayID).flatMap { registry.record(matching: $0.identity) }
+        // Prefer a live display over the remembered id: after storms the old id can be
+        // dead while the same EDID is back under a new one (a stale id made the first
+        // rescue fail with a CG error, hardware.md 2026-12-25).
         guard let display = snapshot.display(displayID)
+                ?? record.flatMap({ r in snapshot.displays.first { $0.identity == r.identity } })
                 ?? record.map({ DisplayState(disabledRecord: $0) }) else {
             Log.power.error("enable: display 0x\(String(format: "%x", displayID), privacy: .public) unknown")
             return .failure(.displayNotFound)

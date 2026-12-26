@@ -53,6 +53,78 @@ struct PowerWatchdogTests {
         #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
     }
 
+    @Test func rescueIgnoresSnapshotsPublishedByItsOwnRefresh() {
+        // The real `DisplayInventory.refresh()` publishes through the hub, and we
+        // subscribe to it: without the re-entry lock one dark snapshot recursed
+        // `startRescue → refresh → publish → snapshotChanged → …` until the stack
+        // overflowed (crash 2026-12-26 13:59). Exactly one enable must happen.
+        let subject = makeSubject("reentry")
+        let built = makePowerDisplay(1, builtin: true, active: false, online: false, power: .offSkyLight)
+        let phantom = makePhantomDisplay(0x11)
+        subject.registry.add(makePowerRecord(built))
+        subject.refreshBox.handler = { [hub = subject.hub] in
+            let snapshot = SystemSnapshot(displays: [phantom, built])
+            hub.publish(SnapshotChange(previous: .empty, current: snapshot, displaySetChanged: false))
+            return snapshot
+        }
+        subject.watchdog.start()
+        subject.hub.publish(change(SystemSnapshot(displays: [phantom, built])))
+        #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
+    }
+
+    @Test func rescuesDisplayRelistedAsActiveButStampedOff() {
+        // Unplugging the last external makes macOS relist the still-dark panel as
+        // active; only the stamped `.off*` powerState shows the truth
+        // (phase 3 acceptance, 2026-12-25).
+        let subject = makeSubject("relisted")
+        subject.watchdog.start()
+        subject.registry.add(makePowerRecord(makePowerDisplay(1, builtin: true)))
+        subject.hub.publish(change(SystemSnapshot(displays: [
+            makePowerDisplay(1, builtin: true, power: .offSkyLight),
+        ])))
+        #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
+    }
+
+    @Test func ghostsOfUnpluggedDisplaysDoNotBlockRescue() {
+        // The cable is out but CG still lists the LG online *and active* (observed
+        // 2026-12-25 20:54): only the port HPD (cablePresent false) unmasks the dark.
+        let subject = makeSubject("ghost")
+        subject.watchdog.start()
+        subject.registry.add(makePowerRecord(makePowerDisplay(1, builtin: true)))
+        subject.hub.publish(change(SystemSnapshot(displays: [
+            makePowerDisplay(1, builtin: true, power: .offSkyLight),
+            makePowerDisplay(2, cablePresent: false, main: true),
+        ])))
+        #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
+    }
+
+    @Test func headlessPhantomDoesNotBlockRescue() {
+        // Nothing is connected and CG shows its invented EDID-less fallback display
+        // (0xf at 21:29:59) as online+active+main — the user sits in the dark.
+        let subject = makeSubject("phantom")
+        subject.watchdog.start()
+        subject.registry.add(makePowerRecord(makePowerDisplay(1, builtin: true)))
+        subject.hub.publish(change(SystemSnapshot(displays: [
+            makePowerDisplay(1, builtin: true, power: .offSkyLight),
+            makePhantomDisplay(0xf),
+        ])))
+        #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
+    }
+
+    @Test func sleepingDisplaysCountAsLit() {
+        // All externals asleep (asleep, cable in): nothing is lost, the panels wake
+        // on a keypress — the watchdog must not force the built-in on at night
+        // (false rescue observed 2026-12-25 20:03 over sleeping LGs).
+        let subject = makeSubject("sleeping")
+        subject.watchdog.start()
+        subject.registry.add(makePowerRecord(makePowerDisplay(1, builtin: true)))
+        subject.hub.publish(change(SystemSnapshot(displays: [
+            makePowerDisplay(1, builtin: true, power: .offSkyLight),
+            makePowerDisplay(2, active: false, asleep: true, main: true),
+        ])))
+        #expect(subject.skyLight.calls.isEmpty)
+    }
+
     @Test func staysQuietWhileSomethingIsLit() {
         let subject = makeSubject("lit")
         subject.watchdog.start()

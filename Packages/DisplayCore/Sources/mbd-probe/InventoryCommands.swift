@@ -3,6 +3,22 @@ import DisplayCore
 import Foundation
 
 @MainActor
+func portsCommand(registry: IORegistryReader) -> Int32 {
+    let links = registry.portLinks()
+    if links.isEmpty {
+        print("no IOPortTransportStateDisplayPort nodes")
+        return 1
+    }
+    for link in links {
+        let vendor = link.vendorID.map { String(format: "0x%X", $0) } ?? "?"
+        let product = link.productID.map { String(format: "%X", $0) } ?? "(no EDID)"
+        let serial = link.serialNumber.map(String.init) ?? "-"
+        print("port \(vendor):\(product) serial \(serial) cable \(link.isCablePresent ? "present" : "absent")")
+    }
+    return 0
+}
+
+@MainActor
 func displaysCommand(system: CGDisplaySystem, registry: IORegistryReader) -> Int32 {
     let ids = system.onlineDisplayIDs()
     if ids.isEmpty {
@@ -10,6 +26,7 @@ func displaysCommand(system: CGDisplaySystem, registry: IORegistryReader) -> Int
         return 1
     }
     let assignments = DDCServiceLocator.assignments(displayIDs: ids, registry: registry)
+    let ports = PortLinkIndex(registry.portLinks())
 
     print("\(pad("ID", 7))\(pad("NAME", 22))\(pad("VENDOR:PRODUCT", 16))\(pad("FLAGS", 22))MODE")
     for id in ids {
@@ -25,7 +42,10 @@ func displaysCommand(system: CGDisplaySystem, registry: IORegistryReader) -> Int
         if raw.isBuiltin { flags.append("builtin") }
         if raw.isMain { flags.append("main") }
         if raw.isActive == false { flags.append("inactive") }
+        if raw.isAsleep { flags.append("asleep") }
         if let source = raw.mirrorOf { flags.append("mirrors 0x" + String(source, radix: 16)) }
+        let cable = ports.cablePresent(for: identity)
+        if let cable { flags.append(cable ? "cable" : "no-cable") }
         let modeText = raw.currentMode.map(modeSummary) ?? "-"
 
         print("\(pad("0x" + String(id, radix: 16), 7))"

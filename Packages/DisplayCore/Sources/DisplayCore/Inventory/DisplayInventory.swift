@@ -12,6 +12,9 @@ public final class DisplayInventory {
     /// CG fires reconfiguration events in bursts (two per display); one refresh per burst
     /// after this quiet period.
     static let debounceWindow: ContinuousClock.Duration = .milliseconds(300)
+    /// How often to re-read the port hot-plug state while we keep a display switched
+    /// off — see `pollPortLinks()`.
+    static let safetyPollInterval: TimeInterval = 2
 
     private let system: any DisplaySystem
     private let registry: any IORegistryReading
@@ -20,6 +23,9 @@ public final class DisplayInventory {
     private let disabledDisplays: (any DisabledDisplayRegistry)?
     private let coalescer: ReconfigurationCoalescer<ContinuousClock>
     private var refreshTask: Task<Void, Never>?
+    private var safetyTimer: Timer?
+    /// Port hot-plug state seen at the last refresh; the safety poll compares against it.
+    private var lastPortLinks: [PortLink]?
     private var isCallbackRegistered = false
     private var hasRefreshed = false
     private var lastSetSignature: DisplaySetSignature?
@@ -51,12 +57,22 @@ public final class DisplayInventory {
                 }
             }
         }
+        if safetyTimer == nil {
+            // While a display we switched off exists, a CG-silent unplug of the last
+            // external must still be caught: `pollPortLinks()`.
+            safetyTimer = Timer.scheduledTimer(withTimeInterval: Self.safetyPollInterval,
+                                               repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.pollPortLinks() }
+            }
+        }
         refresh()
     }
 
     public func stop() {
         guard isCallbackRegistered else { return }
         isCallbackRegistered = false
+        safetyTimer?.invalidate()
+        safetyTimer = nil
         CGDisplayRemoveReconfigurationCallback(Self.reconfigurationCallback,
                                                Unmanaged.passUnretained(self).toOpaque())
         Task { await self.coalescer.cancel() }
@@ -65,7 +81,12 @@ public final class DisplayInventory {
     // MARK: - Refresh
 
     public func refresh() {
-        var displays = system.onlineDisplayIDs().compactMap(makeState)
+        // Hot-plug state once per refresh: the only witness CG cannot fool during
+        // cable storms (hardware.md, 2026-12-25).
+        let links = registry.portLinks()
+        lastPortLinks = links
+        let ports = PortLinkIndex(links)
+        var displays = system.onlineDisplayIDs().compactMap { makeState(id: $0, ports: ports) }
         let lidClosed = registry.clamshellClosed() ?? false
         let powerSource = registry.powerSource() ?? .ac
 
@@ -106,11 +127,38 @@ public final class DisplayInventory {
         let previous = hasRefreshed ? snapshot : nil
         hasRefreshed = true
         snapshot = next
+        // Diagnostics for the "unplug storm" (phase 3 acceptance, 2026-12-25): what CG
+        // really reports at every publish, including displays we stamped `.off*`.
+        if !displays.isEmpty {
+            let summary = displays.map { state in
+                "0x\(String(state.id, radix: 16))[\(state.identity.isBuiltin ? "builtin" : "ext")"
+                    + "\(state.isOnline ? "O" : "-")\(state.isActive ? "A" : "-")\(state.isMain ? "M" : "-")"
+                    + "\(state.isAsleep ? "S" : "-")"
+                    + "\(state.cablePresent == true ? "C" : state.cablePresent == false ? "x" : "-")"
+                    + ":\(String(describing: state.powerState))]"
+            }.joined(separator: " ")
+            Log.inventory.info("Snapshot: \(summary, privacy: .public)")
+        }
         hub.publish(SnapshotChange(previous: previous, current: next, displaySetChanged: setChanged))
         Log.inventory.debug("Refreshed inventory: \(next.displays.count, privacy: .public) display(s)")
     }
 
-    private func makeState(id: CGDirectDisplayID) -> DisplayState? {
+    /// While we keep any display switched off, re-read the ports even without a CG
+    /// event: during cable storms CG may not post anything while the physical unplug
+    /// already happened, and the watchdog decides on the snapshot (acceptance 2,
+    /// 2026-12-26 — rescue must not depend on CG noticing). A changed HPD state forces
+    /// a full refresh; unchanged ports keep the cached snapshot.
+    /// Internal for tests; the 2-second timer in `start()` is the caller in production.
+    func pollPortLinks() {
+        // No disabled display of ours → no dark-room risk to guard, stay quiet.
+        guard disabledDisplays?.records.isEmpty == false else { return }
+        let links = registry.portLinks()
+        guard links != lastPortLinks else { return }
+        Log.inventory.info("port hot-plug state changed, refreshing inventory")
+        refresh()
+    }
+
+    private func makeState(id: CGDirectDisplayID, ports: PortLinkIndex) -> DisplayState? {
         guard let raw = system.state(of: id) else { return nil }
         let identity = DisplayIdentity.make(vendorID: raw.vendorID,
                                             productID: raw.productID,
@@ -123,12 +171,14 @@ public final class DisplayInventory {
                             identity: identity,
                             isOnline: true,
                             isActive: raw.isActive,
+                            isAsleep: raw.isAsleep,
                             isMain: raw.isMain,
                             mirrorOf: raw.mirrorOf,
                             bounds: raw.bounds,
                             rotation: raw.rotation,
                             currentMode: raw.currentMode,
-                            availableModes: system.modes(of: id))
+                            availableModes: system.modes(of: id),
+                            cablePresent: ports.cablePresent(for: identity))
     }
 
     // MARK: - Reconfiguration callback

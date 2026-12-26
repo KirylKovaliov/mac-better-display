@@ -73,14 +73,17 @@ struct DisabledDisplaysStoreTests {
 
     // MARK: - reconcile
 
-    @Test func reconcileDropsSkyLightRecordWhenDisplayActiveAgain() {
+    @Test func reconcileKeepsSkyLightRecordEvenWhenListedActiveAgain() {
         let store = makeStore("reconcile-sky")
         let built = makePowerDisplay(1, builtin: true, power: .offSkyLight)
         store.add(makePowerRecord(built, method: .offSkyLight))
-        // After a reboot `.forSession` resets: CG lists the panel active again.
-        let litAgain = makePowerDisplay(1, builtin: true)
-        store.reconcile(with: SystemSnapshot(displays: [litAgain, makePowerDisplay(2, main: true)]))
-        #expect(store.records.isEmpty)
+        // A disabled panel cannot light itself up: macOS relists it (still dark) while
+        // reconfiguring, and only a reboot — which restarts the app and runs
+        // `purgeRelitAfterLaunch` — truly resets it. Dropping the record here is what
+        // left the user in the dark when the last cable was pulled (2026-12-25).
+        let relisted = makePowerDisplay(1, builtin: true)
+        store.reconcile(with: SystemSnapshot(displays: [relisted, makePowerDisplay(2, main: true)]))
+        #expect(store.records.count == 1)
     }
 
     @Test func reconcileKeepsSkyLightRecordWhileInactive() {
@@ -90,6 +93,44 @@ struct DisabledDisplaysStoreTests {
         // The mirrorDim fallback stays active+mirrored; a SkyLight record about a display
         // that is still not active must survive.
         store.reconcile(with: SystemSnapshot(displays: [built, makePowerDisplay(2, main: true)]))
+        #expect(store.records.count == 1)
+    }
+
+    @Test func reconcileKeepsRecordWhenRelistedAsTheOnlyDisplay() {
+        let store = makeStore("reconcile-dark-last")
+        let built = makePowerDisplay(1, builtin: true, power: .offMirrorDim)
+        store.add(makePowerRecord(built, method: .offMirrorDim))
+        // Unplugging the last external makes macOS relist the still-dark panel as
+        // unmirrored and active (the session needs one display). With nothing else lit
+        // the mirrorDim record must survive too, or the watchdog loses the display
+        // (phase 3 acceptance, 2026-12-25).
+        let relisted = makePowerDisplay(1, builtin: true)
+        store.reconcile(with: SystemSnapshot(displays: [relisted]))
+        #expect(store.records.count == 1)
+    }
+
+    // MARK: - purgeRelitAfterLaunch
+
+    @Test func purgeAfterLaunchDropsRecordsForListedDisplaysOnly() {
+        let store = makeStore("purge-launch")
+        let built = makePowerDisplay(1, builtin: true)
+        let external = makePowerDisplay(2)
+        store.add(makePowerRecord(built, method: .offSkyLight))
+        store.add(makePowerRecord(external, method: .offSkyLight))
+        // A reboot brought the built-in back lit; the unplugged external is still ours.
+        #expect(store.purgeRelitAfterLaunch(with: SystemSnapshot(displays: [makePowerDisplay(1, builtin: true, main: true)])) == 1)
+        #expect(store.records.map(\.lastDisplayID) == [2])
+        #expect(reopen("purge-launch").records.map(\.lastDisplayID) == [2])
+    }
+
+    @Test func purgeAfterLaunchKeepsRecordsForSynthesizedDisplays() {
+        let store = makeStore("purge-synth")
+        let built = makePowerDisplay(1, builtin: true)
+        store.add(makePowerRecord(built, method: .offSkyLight))
+        // An app relaunch (no reboot): the panel is still off, in the snapshot only as
+        // the synthesis from the record (offline) — the intent must survive.
+        let synthesized = DisplayState(disabledRecord: makePowerRecord(built, method: .offSkyLight))
+        #expect(store.purgeRelitAfterLaunch(with: SystemSnapshot(displays: [synthesized])) == 0)
         #expect(store.records.count == 1)
     }
 

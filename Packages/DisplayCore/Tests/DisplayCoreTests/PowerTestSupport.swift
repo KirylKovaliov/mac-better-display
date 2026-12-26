@@ -10,6 +10,8 @@ func makePowerDisplay(_ id: CGDirectDisplayID,
                       builtin: Bool = false,
                       active: Bool = true,
                       online: Bool = true,
+                      asleep: Bool = false,
+                      cablePresent: Bool? = nil,
                       power: PowerState = .on,
                       main: Bool = false,
                       mirrorOf: CGDirectDisplayID? = nil,
@@ -19,9 +21,24 @@ func makePowerDisplay(_ id: CGDirectDisplayID,
                                            serialNumber: id * 100, alphanumericSerial: nil, uuid: nil,
                                            isBuiltin: builtin, productName: "Test", manufactureYear: nil,
                                            manufactureWeek: nil, portHint: nil),
-                 isOnline: online, isActive: active, powerState: power, isMain: main,
+                 isOnline: online, isActive: active, isAsleep: asleep, powerState: power,
+                 isMain: main,
                  mirrorOf: mirrorOf, bounds: bounds, rotation: 0,
-                 currentMode: nil, availableModes: [])
+                 currentMode: nil, availableModes: [],
+                 cablePresent: cablePresent)
+}
+
+/// WindowServer's headless fallback: online, active, main — but no EDID at all
+/// (the "display" CG invents when nothing is connected, hardware.md 2026-12-25).
+func makePhantomDisplay(_ id: CGDirectDisplayID) -> DisplayState {
+    DisplayState(id: id,
+                 identity: DisplayIdentity(vendorID: 0, productID: 0, serialNumber: nil,
+                                           alphanumericSerial: nil, uuid: nil, isBuiltin: false,
+                                           productName: "", manufactureYear: nil, manufactureWeek: nil,
+                                           portHint: nil),
+                 isOnline: true, isActive: true, isAsleep: false, powerState: .on,
+                 isMain: true, mirrorOf: nil, bounds: .zero, rotation: 0,
+                 currentMode: nil, availableModes: [], cablePresent: false)
 }
 
 func makePowerRecord(_ display: DisplayState, method: PowerState = .offSkyLight,

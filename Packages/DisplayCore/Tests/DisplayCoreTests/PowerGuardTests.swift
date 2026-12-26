@@ -82,6 +82,33 @@ struct PowerGuardTests {
                           .wouldLeaveNoDisplays))
     }
 
+    @Test func ghostOfUnpluggedDisplayDoesNotAuthorizeTurningOffTheLastRealOne() {
+        // CG still lists the unplugged external online (even active, hardware.md
+        // 2026-12-25) while the port HPD says the cable is out; turning the built-in
+        // off behind it would leave the user in the dark.
+        let built = makePowerDisplay(1, builtin: true)
+        let ghost = makePowerDisplay(2, cablePresent: false, main: true)
+        let snapshot = SystemSnapshot(displays: [built, ghost])
+        #expect(isFailure(PowerGuard.validate(final: [1: .offSkyLight, 2: .on], snapshot: snapshot),
+                          .wouldLeaveNoDisplays))
+    }
+
+    @Test func headlessPhantomAuthorizesNothing() {
+        // CG's invented EDID-less display is not pixels; the built-in must stay on.
+        let built = makePowerDisplay(1, builtin: true)
+        let snapshot = SystemSnapshot(displays: [built, makePhantomDisplay(0xf)])
+        #expect(isFailure(PowerGuard.validate(final: [1: .offSkyLight, 0xf: .on], snapshot: snapshot),
+                          .wouldLeaveNoDisplays))
+    }
+
+    @Test func sleepingExternalAuthorizesTurningTheBuiltinOff() {
+        // Asleep is not gone: the external wakes with the panel and shows the desktop.
+        let built = makePowerDisplay(1, builtin: true)
+        let sleeping = makePowerDisplay(2, active: false, asleep: true, cablePresent: true, main: true)
+        let snapshot = SystemSnapshot(displays: [built, sleeping])
+        #expect(isSuccess(PowerGuard.validate(final: [1: .offSkyLight, 2: .on], snapshot: snapshot)))
+    }
+
     @Test func emptyFinalSetFails() {
         let snapshot = SystemSnapshot(displays: [makePowerDisplay(1)])
         #expect(isFailure(PowerGuard.validate(final: [:], snapshot: snapshot),

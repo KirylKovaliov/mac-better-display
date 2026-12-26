@@ -10,11 +10,47 @@ public enum DisplaySystemError: Error, Equatable {
     case transactionFinished
 }
 
+extension DisplaySystemError: CustomStringConvertible {
+    /// `String(describing:)` of a `CGError` prints only the type name; error 1002 in a
+    /// log is worth nothing, "invalidConnection (1002)" tells us the display id died.
+    public var description: String {
+        switch self {
+        case .cgError(let error): "cgError(\(Self.cgErrorName(error.rawValue)) \(error.rawValue))"
+        case .skylightUnavailable: "skylightUnavailable"
+        case .modeNotFound(let displayID, let modeID):
+            "modeNotFound(display 0x\(String(displayID, radix: 16)), mode \(modeID))"
+        case .transactionFinished: "transactionFinished"
+        }
+    }
+
+    private static func cgErrorName(_ code: Int32) -> String {
+        switch code {
+        case 0: "success"
+        case 1000: "failure"
+        case 1001: "illegalArgument"
+        case 1002: "invalidConnection"
+        case 1003: "invalidContext"
+        case 1004: "cannotComplete"
+        case 1006: "notImplemented"
+        case 1007: "rangeCheck"
+        case 1008: "typeCheck"
+        case 1010: "invalidOperation"
+        case 1011: "noneAvailable"
+        default: "unknown"
+        }
+    }
+}
+
 /// Everything CG + CoreDisplay + IORegistry report about one display, before the
 /// inventory folds it into a `DisplayState` (core-api.md «state(of)»).
 public struct RawDisplayState: Sendable {
     public var id: CGDirectDisplayID
     public var isActive: Bool
+    /// `CGDisplayIsAsleep`. Together with `isActive` it tells an idle-sleeping panel
+    /// (asleep, cable in) from a ghost entry of an unplugged one (neither active nor
+    /// asleep yet still online, hardware.md 2026-12-25). `CGDisplayIsConnected` no
+    /// longer exists in the macOS 27 SDK, so this pair is the only link-state signal.
+    public var isAsleep: Bool
     public var isMain: Bool
     public var isBuiltin: Bool
     public var mirrorOf: CGDirectDisplayID?
@@ -30,7 +66,8 @@ public struct RawDisplayState: Sendable {
     public init(id: CGDirectDisplayID, isActive: Bool, isMain: Bool, isBuiltin: Bool,
                 mirrorOf: CGDirectDisplayID?, bounds: CGRect, rotation: Double,
                 vendorID: UInt32, productID: UInt32, serialNumber: UInt32,
-                coreDisplay: CoreDisplayInfo, framebuffer: FramebufferInfo?, currentMode: DisplayMode?) {
+                coreDisplay: CoreDisplayInfo, framebuffer: FramebufferInfo?, currentMode: DisplayMode?,
+                isAsleep: Bool = false) {
         self.id = id
         self.isActive = isActive
         self.isMain = isMain
@@ -44,6 +81,7 @@ public struct RawDisplayState: Sendable {
         self.coreDisplay = coreDisplay
         self.framebuffer = framebuffer
         self.currentMode = currentMode
+        self.isAsleep = isAsleep
     }
 }
 

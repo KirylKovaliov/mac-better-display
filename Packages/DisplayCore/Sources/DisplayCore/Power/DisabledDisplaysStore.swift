@@ -100,23 +100,58 @@ public final class DisabledDisplaysStore: DisabledDisplayRegistry {
         save()
     }
 
-    /// A display the system lights up on its own makes the record stale: `.offSkyLight`
-    /// shows as active again (a reboot resets `.forSession`), `.offMirrorDim` lost the
-    /// mirror we imposed (the user re-enabled it in System Settings, or wake reset it).
+    /// Drops records the system invalidated on its own. `.offMirrorDim` is stale when
+    /// the mirror we imposed is gone (the user re-enabled the display in System
+    /// Settings, or a wake reset the mirroring) — but only while some *other* display
+    /// is lit, so the display that must stay dark to save the session is kept.
+    ///
+    /// `.offSkyLight` records are never stale mid-session: a SkyLight-disabled panel
+    /// cannot light up by itself — macOS either keeps it out of the online list or
+    /// relists it while the panel stays dark (hardware.md, spikes 2026-12-22/25), so
+    /// "CG says active" proves nothing and dropping the record there is what left the
+    /// user in the dark when the last cable was pulled. Only a reboot resets the flag,
+    /// and a reboot restarts the app, which then runs `purgeRelitAfterLaunch(with:)`.
     public func reconcile(with snapshot: SystemSnapshot) {
         for record in records {
-            guard let display = snapshot.display(record.lastDisplayID) else { continue }
+            // Only a real CG-listed display can invalidate a record — never the
+            // synthesis from the record itself (offline, mirror flags empty).
+            guard let display = snapshot.display(record.lastDisplayID), display.isOnline else { continue }
             let systemTurnedItOn: Bool
             switch record.method {
             case .on: systemTurnedItOn = true
-            case .offSkyLight: systemTurnedItOn = display.isActive
+            case .offSkyLight: continue
             case .offMirrorDim: systemTurnedItOn = display.mirrorOf == nil
             }
-            if systemTurnedItOn {
-                Log.power.info("disabledDisplays: 0x\(String(format: "%x", record.lastDisplayID), privacy: .public) is on again by the system, dropping the record")
-                remove(identity: record.identity)
-            }
+            guard systemTurnedItOn, Self.hasLitDisplay(in: snapshot, excluding: record.lastDisplayID)
+            else { continue }
+            Log.power.info("disabledDisplays: 0x\(String(format: "%x", record.lastDisplayID), privacy: .public) is on again by the system, dropping the record")
+            remove(identity: record.identity)
         }
+    }
+
+    /// One-shot startup cleanup: a reboot resets both the SkyLight flag and a
+    /// `.forSession` off, so any record whose display CG lists again (online — a
+    /// synthesized offline entry from the record itself does not count, and neither
+    /// does a relisted-dark panel, which cannot happen right after a boot) is history.
+    /// A record whose display is still missing stays — after an app relaunch (the
+    /// settings survive the app dying) the panel is off and still ours.
+    /// - Returns: how many records were dropped.
+    @discardableResult
+    public func purgeRelitAfterLaunch(with snapshot: SystemSnapshot) -> Int {
+        var dropped = 0
+        for record in records where snapshot.displays.contains(where: {
+            $0.identity == record.identity && $0.isOnline
+        }) {
+            Log.power.info("disabledDisplays: 0x\(String(format: "%x", record.lastDisplayID), privacy: .public) is lit after launch, dropping the stale record")
+            remove(identity: record.identity)
+            dropped += 1
+        }
+        return dropped
+    }
+
+    /// At least one display is lit (see `DisplayState.isLit`) besides `exception`.
+    static func hasLitDisplay(in snapshot: SystemSnapshot, excluding exception: CGDirectDisplayID) -> Bool {
+        snapshot.displays.contains { $0.id != exception && $0.isLit }
     }
 
     // MARK: - Persistence
@@ -154,6 +189,7 @@ extension DisplayState {
                   identity: record.identity,
                   isOnline: false,
                   isActive: false,
+                  isAsleep: false,
                   powerState: record.method,
                   isMain: false,
                   mirrorOf: nil,

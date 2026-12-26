@@ -11,6 +11,7 @@ func printHelp() {
 
     Commands:
       displays                              Table of all displays
+      ports                                 Video port hot-plug states (HPD)
       modes <id> [--json]                   All modes of a display
       ddc services                          DCPAVServiceProxy services and matching
       ddc get <id> <vcp>                    Read a VCP feature (hex 0x10 or decimal)
@@ -48,6 +49,8 @@ case "help", "-h", "--help":
     status = 0
 case "displays":
     status = displaysCommand(system: system, registry: registry)
+case "ports":
+    status = portsCommand(registry: registry)
 case "modes":
     status = modesCommand(system: system, arguments: rest)
 case "ddc":

@@ -7,7 +7,16 @@ public struct DisplayState: Sendable, Equatable, Identifiable {
     public var identity: DisplayIdentity
     public var isOnline: Bool
     public var isActive: Bool
+    /// `CGDisplayIsAsleep`. Idle-sleeping panels stay online+asleep with the cable in;
+    /// a ghost of an unplugged display is online but neither active nor asleep
+    /// (hardware.md 2026-12-25). Synthesized disabled placeholders: false.
+    public var isAsleep: Bool
     public var powerState: PowerState
+    /// Port hot-plug detect at snapshot time (`PortLinkIndex`): false — the port says
+    /// the cable is out (or this is CG's headless phantom, hardware.md 2026-12-25),
+    /// so CG's online/active flags about it are lies; nil — no hardware evidence
+    /// (built-in, unknown platform), trust CG.
+    public var cablePresent: Bool?
     public var isMain: Bool
     /// `CGDisplayMirrorsDisplay`: the display this one mirrors, nil when standalone.
     public var mirrorOf: CGDirectDisplayID?
@@ -19,13 +28,16 @@ public struct DisplayState: Sendable, Equatable, Identifiable {
     public var capabilities: DisplayCapabilities
 
     public init(id: CGDirectDisplayID, identity: DisplayIdentity, isOnline: Bool, isActive: Bool,
-                powerState: PowerState = .on, isMain: Bool, mirrorOf: CGDirectDisplayID?,
+                isAsleep: Bool = false, powerState: PowerState = .on, isMain: Bool,
+                mirrorOf: CGDirectDisplayID?,
                 bounds: CGRect, rotation: Double, currentMode: DisplayMode?,
-                availableModes: [DisplayMode], capabilities: DisplayCapabilities = DisplayCapabilities()) {
+                availableModes: [DisplayMode], capabilities: DisplayCapabilities = DisplayCapabilities(),
+                cablePresent: Bool? = nil) {
         self.id = id
         self.identity = identity
         self.isOnline = isOnline
         self.isActive = isActive
+        self.isAsleep = isAsleep
         self.powerState = powerState
         self.isMain = isMain
         self.mirrorOf = mirrorOf
@@ -34,6 +46,17 @@ public struct DisplayState: Sendable, Equatable, Identifiable {
         self.currentMode = currentMode
         self.availableModes = availableModes
         self.capabilities = capabilities
+        self.cablePresent = cablePresent
+    }
+
+    /// A display the user can see or wake: on by our record, online, and either drawing
+    /// (active) or idle-asleep with the cable in (wakes on a keypress). What does not
+    /// count (hardware.md 2026-12-25): ghost entries of unplugged displays (CG keeps
+    /// them online+active for minutes and never says "gone" — only the port's HPD
+    /// does), WindowServer's headless phantom (no EDID, cablePresent false) and
+    /// inactive mirror slaves, which show no desktop of their own.
+    public var isLit: Bool {
+        powerState == .on && isOnline && (isActive || isAsleep) && cablePresent != false
     }
 }
 

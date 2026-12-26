@@ -24,6 +24,14 @@ public final class PowerWatchdog {
     private let refresh: @MainActor () -> SystemSnapshot
 
     private var token: SubscriptionToken?
+    /// In-flight rescue with retries (2026-12-25: one enable right after launch failed
+    /// with a transient CG error while the same call a minute later succeeded).
+    private var rescueTask: Task<Void, Never>?
+    /// Re-entry lock for the whole rescue lifetime: the retry's `refresh()` publishes
+    /// snapshots synchronously and we subscribe to them — without this lock one dark
+    /// snapshot recursed `startRescue → refresh → publish → snapshotChanged → …`
+    /// until the stack overflowed (crash 2026-12-26 13:59).
+    private var isRescuing = false
 
     public init(hub: SnapshotHub, controller: PowerController,
                 registry: any DisabledDisplayRegistry, settings: AppSettings = AppSettings(),
@@ -61,7 +69,7 @@ public final class PowerWatchdog {
             // Without a lit partner re-disabling would leave zero displays; the record
             // is already gone, so the display simply stays on.
             let hasLitPartner = snapshot.displays.contains {
-                $0.identity != record.identity && $0.powerState == .on && $0.isActive && $0.isOnline
+                $0.identity != record.identity && $0.isLit
             }
             guard hasLitPartner else { continue }
             Log.power.info("after wake: system re-enabled 0x\(String(format: "%x", record.lastDisplayID), privacy: .public), re-applying the off intent")
@@ -72,16 +80,52 @@ public final class PowerWatchdog {
     // MARK: - Internals
 
     private func snapshotChanged(_ change: SnapshotChange) {
-        let lit = change.current.displays.contains {
-            $0.powerState == .on && $0.isActive && $0.isOnline
-        }
+        // A sleeping panel (asleep, cable in) counts as lit: it wakes on a keypress,
+        // forcing the built-in on at night would be noise. What must not count is a
+        // ghost of an unplugged display (online, neither active nor asleep) or an
+        // inactive mirror slave — `isLit` encodes exactly that (hardware.md 2026-12-25).
+        let lit = change.current.displays.contains(where: \.isLit)
         guard !lit else { return }
         // A snapshot with zero lit displays that we did not cause is not our accident;
         // with nothing in the registry there is also nothing we could switch back on.
         guard !registry.records.isEmpty else { return }
+        startRescue()
+    }
+
+    /// Enable a disabled display back, retrying a few times: a rescue must not give up
+    /// on one transient `CGSConfigureDisplayEnabled` error (observed 2026-12-25 right
+    /// after launch), and every second in the dark counts. Between attempts the fresh
+    /// snapshot is re-checked — if something lit appeared, we are no longer needed.
+    private func startRescue() {
+        guard !isRescuing else { return }
+        isRescuing = true
         Log.power.warning("watchdog: no lit display left, switching one back on")
-        if !controller.rescueEnable(in: change.current) {
-            Log.power.error("watchdog: rescue enable failed")
+        if controller.rescueEnable(in: refresh()) {
+            isRescuing = false
+            return
+        }
+        rescueTask = Task { [weak self] in
+            guard let self else { return }
+            var succeeded = false
+            for _ in 2 ... 3 {
+                try? await Task.sleep(for: .seconds(1))
+                let fresh = self.refresh()
+                if fresh.displays.contains(where: \.isLit) {
+                    Log.power.info("watchdog: rescue cancelled, something is lit again")
+                    succeeded = true
+                    break
+                }
+                if self.controller.rescueEnable(in: fresh) {
+                    succeeded = true
+                    break
+                }
+                Log.power.warning("watchdog: rescue attempt failed")
+            }
+            if !succeeded {
+                Log.power.error("watchdog: rescue enable failed")
+            }
+            self.rescueTask = nil
+            self.isRescuing = false
         }
     }
 }

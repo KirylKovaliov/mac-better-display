@@ -21,8 +21,10 @@ public enum PowerGuard {
         }
         let stillOn = final.filter { $0.value == .on }
         let active = stillOn.filter { id, _ in
-            // Displays missing from the snapshot are newly connected ones: assume active.
-            snapshot.display(id)?.isActive ?? true
+            // Displays missing from the snapshot are newly connected ones: assume lit.
+            // `isLit` keeps ghosts of unplugged displays and inactive mirror slaves
+            // from authorizing an unsafe switch (hardware.md 2026-12-25).
+            snapshot.display(id)?.isLit ?? true
         }
         return active.isEmpty ? .failure(.wouldLeaveNoDisplays) : .success(())
     }

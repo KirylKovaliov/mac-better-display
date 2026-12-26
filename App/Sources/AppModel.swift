@@ -56,6 +56,12 @@ final class AppModel {
             }
         }
         inventory.start()
+        // A reboot resets the system-side off, so a record whose display came back is
+        // stale (task 3.6); dropping it and refreshing re-stamps the panel as lit
+        // before the UI settles on the wrong picture.
+        if powerStore.purgeRelitAfterLaunch(with: inventory.snapshot) > 0 {
+            inventory.refresh()
+        }
         observeWake()
     }
 
