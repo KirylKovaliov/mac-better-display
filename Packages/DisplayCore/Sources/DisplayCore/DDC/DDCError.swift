@@ -10,4 +10,6 @@ public enum DDCError: Error, Equatable {
     case wrongVCP(expected: UInt8, got: UInt8)
     /// The monitor answered "VCP code not supported" for this feature.
     case unsupportedFeature(UInt8)
+    /// The channel is paused (screens asleep) and refuses to touch the bus.
+    case paused
 }
