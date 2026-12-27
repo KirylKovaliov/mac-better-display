@@ -157,8 +157,8 @@ If stage A is empty, go straight to stage B.
 
 - [ ] **[user]** Saved a profile "two LGs + built-in off", changed
       the arrangement manually, applied the profile from the menu — everything came back, including brightness.
-- [ ] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
-      applied itself within ≤ 3 s.
+- [x] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
+      applied itself within ≤ 3 s (confirmed 2026-12-27, `apply … (autoApply)` in the log).
 - [ ] **[user]** The rule "lid opened → profile X" fires.
 - [ ] **[user]** The rule "running on battery → brightness 50 %" (partial profile)
       fires and does not touch the arrangement.
