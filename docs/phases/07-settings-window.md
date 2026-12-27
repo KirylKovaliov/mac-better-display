@@ -5,6 +5,12 @@ rules, and hotkeys, display settings.
 
 **Prerequisites:** stages 5 and 6.
 
+> **Scope adjustment (2026-12-27, user's decision).** Phase 6 (hotkeys) is skipped,
+> so this phase is done without hotkeys: task 7.7 is dropped; the "General" tab has
+> no hotkey target and no media-key interception; the Profiles tab has no shortcut
+> recorder; the "Audio" block of 7.3 (which leaned on phase 6's
+> `audioDeviceDisplayMap`) is dropped too. The dependency is only phase 5.
+
 ## Tasks
 
 ### 7.1 Window skeleton
@@ -17,9 +23,8 @@ rules, and hotkeys, display settings.
 
 ### 7.2 "General" tab
 
-Launch at login (stage 8 implements the service; here it is just the toggle), brightness step, hotkey
-target, brightness sync with the built-in display, media key interception (with Accessibility
-status), "Keep built-in display off after sleep", confirmation time,
+Launch at login (stage 8 implements the service; here it is just the toggle), brightness step, brightness sync with the built-in display,
+"Keep built-in display off after sleep", confirmation time,
 auto-apply delay.
 
 ### 7.3 "Displays" tab
@@ -27,8 +32,7 @@ auto-apply delay.
 For each display (including disabled ones): name alias, brightness method (auto / DDC /
 system / software), power-off method (for the built-in one), a "Test DDC" button
 (reads 0x10 and shows the result), details: vendor:product, port, mode, capabilities.
-A separate "Audio" block: which audio device corresponds to which monitor
-(`audioDeviceDisplayMap`, stage 6).
+The "Audio" block (`audioDeviceDisplayMap`) is dropped with phase 6.
 
 ### 7.4 "Arrangement" tab (`App/Sources/Settings/Arrangement/`)
 
@@ -50,7 +54,6 @@ A separate "Audio" block: which audio device corresponds to which monitor
   - a table of the profile's displays: enabled, main, mode (a picker over `ModeCatalog` if
     the display is connected), mirror, brightness/contrast/volume with a "do not change" checkbox;
   - a mini arrangement canvas (reuse the 7.4 component in profile-editing mode);
-  - keyboard shortcut (`KeyboardShortcuts.Recorder`);
   - "Update from Current State", "Apply Now".
 - Each display field can be left as "do not change" (`nil`) — partial profiles.
 - Validation on save — per `data-model.md`: no more than one main display, not simultaneously
@@ -64,8 +67,7 @@ enabled. Adding and removing. A hint about built-in auto-apply.
 
 ### 7.7 "Hotkeys" tab
 
-`KeyboardShortcuts.Recorder` for all static actions; profiles are listed with
-recorders (duplicates 7.5 for convenience).
+*Dropped with phase 6 (2026-12-27).*
 
 ### 7.8 "About" tab
 
@@ -81,10 +83,10 @@ to export diagnostics (stage 8).
 
 ## Acceptance criteria
 
-- [ ] **[user]** The arrangement can be changed by dragging and applied; the result
-      matches System Settings → Displays.
-- [ ] **[user]** A profile is created, edited (mode, brightness, hotkey) and
-      applied from the window.
-- [ ] **[user]** The window opens above other apps; the Dock icon appears
-      only while the window is open.
-- [ ] All settings survive an app restart.
+- [x] **[user]** The arrangement can be changed by dragging and applied; the result
+      matches System Settings → Displays (confirmed 2026-12-27).
+- [x] **[user]** A profile is created, edited (mode, brightness) and
+      applied from the window (confirmed 2026-12-27).
+- [x] **[user]** The window opens above other apps; the Dock icon appears
+      only while the window is open (confirmed 2026-12-27).
+- [x] All settings survive an app restart (confirmed 2026-12-27).

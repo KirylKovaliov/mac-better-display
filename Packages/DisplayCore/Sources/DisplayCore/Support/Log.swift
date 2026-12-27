@@ -15,6 +15,7 @@ public enum Log {
     public static let brightness = logger(for: "brightness")
     public static let profiles = logger(for: "profiles")
     public static let triggers = logger(for: "triggers")
+    public static let settings = logger(for: "settings")
     public static let hotkeys = logger(for: "hotkeys")
     public static let privateAPI = logger(for: "privateAPI")
 }

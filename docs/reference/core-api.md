@@ -422,6 +422,11 @@ display; mirroring followers are skipped). The watchdog does no debouncing of it
 The rescue retries the enable up to three times a second apart (a single enable can fail
 transiently — `hardware.md` 2026-12-25), re-checking the snapshot between attempts, under
 the `isRescuing` lock: its own `refresh()` publishes through the hub it subscribes to.
+`systemDidWake()` also runs a «something must be lit» net (2026-12-27): after the off-intent
+reconciliation, if no display is lit and the lid is open it forces one on — with an empty
+registry `rescueEnable` falls back to the built-in itself, because the system can carry a
+disable across sleep after the record was forgotten (sleep with a disabled built-in,
+externals unplugged while asleep — the user's dark wake of 2026-12-27).
 
 ## Geometry
 

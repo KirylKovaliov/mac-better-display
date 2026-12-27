@@ -44,8 +44,8 @@ agent or person without access to the discussion history. Repository rules:
 | Brightness without DDC (docks, DisplayLink) | Software dimming via gamma |
 | Profiles | Manual (menu, hotkey) and automatic by display set; include arrangement, modes, mirroring, display on/off, brightness, contrast, volume |
 | Triggers | Display set, lid open/closed, power from wall/battery, wake |
-| Hotkeys | Profiles, brightness and volume (plus media key interception), built-in display on/off, emergency reset, input switching |
-| Input switching | Low priority: last phase |
+| Hotkeys | Profiles, brightness and volume (plus media key interception), built-in display on/off, emergency reset, input switching — **deferred 2026-12-27: the user skipped phase 6**; revisit if a need appears |
+| Input switching | Low priority: last phase — **skipped 2026-12-27 by the user (phase 9)** |
 | CLI | Not doing it. Only the `mbd-probe` debug utility for development |
 | DDC over HDMI | Verified in phase 1 (2026-12-22): works — read and write on LG HDR 4K via the HDMI port → phase 4 as planned, gamma remains a fallback path only for docks/DisplayLink |
 
@@ -150,10 +150,10 @@ mac-better-display/
 | 3 | [Built-in display](phases/03-builtin-power.md) | Built-in display on/off with guards and emergency reset | 1, 2 |
 | 4 | [DDC and brightness](phases/04-ddc-and-brightness.md) | Brightness, contrast and volume sliders for all displays | 1 |
 | 5 | [Profiles and triggers](phases/05-profiles-and-triggers.md) | Saving, manual and automatic profile applying, event-driven rules | 2, 3, 4 |
-| 6 | [Hotkeys](phases/06-hotkeys.md) | Global hotkeys, media keys for external monitors, OSD | 4, 5 |
-| 7 | [Settings window](phases/07-settings-window.md) | Visual arrangement, editors for profiles, rules and hotkeys | 5, 6 |
+| 6 | [Hotkeys](phases/06-hotkeys.md) | ~~Global hotkeys, media keys for external monitors, OSD~~ — **skipped (2026-12-27, user's decision)** | 4, 5 |
+| 7 | [Settings window](phases/07-settings-window.md) | Visual arrangement, editors for profiles and rules (hotkey parts cut with phase 6) | 5 |
 | 8 | [Polish and release](phases/08-polish-and-release.md) | Launch at login, permission onboarding, diagnostics, README, CI | 7 |
-| 9 | [Input switching](phases/09-input-switching.md) | LG input switching, with a hotkey (low priority) | 4, 6 |
+| 9 | [Input switching](phases/09-input-switching.md) | ~~LG input switching, with a hotkey~~ — **skipped (2026-12-27, user's decision)** | 4, 6 |
 
 Phases 2 and 4 are independent and can proceed in parallel (the `Modes/` +
 `Arrangement/` folders versus `DDC/` + `Brightness/`; only `AppModel` and the menu are
@@ -179,12 +179,9 @@ path.
 ## Deferred tasks
 
 - **Media keys spike (phase 1, item 1.6.8)** — deferred on 2026-12-22 by the user's
-  decision: on macOS 26+ an app appears in the Accessibility list only after its own
-  request dialog, and under `opencode-pty` the dialog is not shown and the process
-  does not end up in the list. Perform before phase 6: run `mbd-probe keys` from a
-  regular terminal window, approve the dialog (if necessary
-  `tccutil reset Accessibility com.googlecode.iterm2`), capture the `NX_SYSDEFINED`
-  codes.
+  decision; **abandoned with phase 6 on 2026-12-27** (phase skipped). Keep the recipe
+  in case hotkeys return: run `mbd-probe keys` from a regular terminal window, approve
+  the Accessibility dialog, capture the `NX_SYSDEFINED` codes.
 - **Display-disconnect spikes (phase 1, items 1.6.4–1.6.6)** — ✅ completed at the
   start of phase 3 (2026-12-22, with the user, with `--revert-after`): SkyLight works
   both in mirroring and for the main display; a disconnected one disappears from the

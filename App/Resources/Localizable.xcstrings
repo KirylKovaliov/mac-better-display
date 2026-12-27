@@ -1,12 +1,92 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    " (copy)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " (копия)"
+          }
+        }
+      }
+    },
     "%@ (ProMotion)": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ (ProMotion)"
+          }
+        }
+      }
+    },
+    "%lld displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld дисплеев"
+          }
+        }
+      }
+    },
+    "A mirror follows its source": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркало следует за источником"
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О программе"
+          }
+        }
+      }
+    },
+    "Add Display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить дисплей"
+          }
+        }
+      }
+    },
+    "Add Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить правило"
+          }
+        }
+      }
+    },
+    "Add from Current State": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить из текущего состояния"
+          }
+        }
+      }
+    },
+    "Alias": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Псевдоним"
           }
         }
       }
@@ -21,12 +101,112 @@
         }
       }
     },
+    "Always": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всегда"
+          }
+        }
+      }
+    },
+    "App launched": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск приложения"
+          }
+        }
+      }
+    },
+    "Applies to switching any display off.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применяется к выключению любого дисплея."
+          }
+        }
+      }
+    },
+    "Apply": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить"
+          }
+        }
+      }
+    },
+    "Apply Now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить сейчас"
+          }
+        }
+      }
+    },
+    "Apply after a pause of": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применять после паузы"
+          }
+        }
+      }
+    },
+    "Applying…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применяю…"
+          }
+        }
+      }
+    },
+    "Arrangement": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположение"
+          }
+        }
+      }
+    },
+    "Arrangement %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположение %@"
+          }
+        }
+      }
+    },
     "Auto": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Авто"
+          }
+        }
+      }
+    },
+    "Auto-apply already covers the common «the desk changed» case; rules fire on lid, power and wake events.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоприменение уже покрывает случай «стол изменился»; правила срабатывают на крышку, питание и пробуждение."
           }
         }
       }
@@ -51,12 +231,32 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически"
+          }
+        }
+      }
+    },
     "Brightness": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Яркость"
+          }
+        }
+      }
+    },
+    "Brightness: %1$d of %2$d": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яркость: %1$d из %2$d"
           }
         }
       }
@@ -91,12 +291,42 @@
         }
       }
     },
+    "Condition": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Условие"
+          }
+        }
+      }
+    },
+    "Confirmation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждение"
+          }
+        }
+      }
+    },
     "Connect an external display first": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сначала подключите внешний дисплей"
+          }
+        }
+      }
+    },
+    "Control": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление"
           }
         }
       }
@@ -121,6 +351,36 @@
         }
       }
     },
+    "Could not change the login item: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить элемент входа: %@"
+          }
+        }
+      }
+    },
+    "Could not save the profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить профиль"
+          }
+        }
+      }
+    },
+    "Currently: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас: %@"
+          }
+        }
+      }
+    },
     "DDC": {
       "localizations": {
         "ru": {
@@ -141,12 +401,32 @@
         }
       }
     },
+    "Delete Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить правило"
+          }
+        }
+      }
+    },
     "Delete?": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Удалить?"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробности"
           }
         }
       }
@@ -172,12 +452,62 @@
         }
       }
     },
+    "Display set changed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Набор дисплеев изменился"
+          }
+        }
+      }
+    },
+    "Displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дисплеи"
+          }
+        }
+      }
+    },
     "Displays: %@": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Дисплеи: %@"
+          }
+        }
+      }
+    },
+    "Don’t change": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не изменять"
+          }
+        }
+      }
+    },
+    "Drag to arrange": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетащите, чтобы изменить расположение"
+          }
+        }
+      }
+    },
+    "Duplicate": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дублировать"
           }
         }
       }
@@ -212,12 +542,72 @@
         }
       }
     },
+    "Event": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Событие"
+          }
+        }
+      }
+    },
     "External displays follow the built-in brightness, keeping each display's offset.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Внешние дисплеи следуют яркости встроенного, сохраняя каждое своё смещение."
+          }
+        }
+      }
+    },
+    "Failed: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка: %@"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основные"
+          }
+        }
+      }
+    },
+    "How long a manual change waits for “Keep” before it reverts.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сколько ручное изменение ждёт «Оставить», прежде чем откатится."
+          }
+        }
+      }
+    },
+    "If displays are absent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если дисплеи отключены"
+          }
+        }
+      }
+    },
+    "If displays are connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если дисплеи подключены"
           }
         }
       }
@@ -282,8 +672,78 @@
         }
       }
     },
+    "Keep built-in displays off after wake": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставлять встроенные дисплеи выключенными после пробуждения"
+          }
+        }
+      }
+    },
+    "Keep/Revert timeout": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тайм-аут подтверждения"
+          }
+        }
+      }
+    },
+    "Launch at login": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускать при входе"
+          }
+        }
+      }
+    },
+    "License": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лицензия"
+          }
+        }
+      }
+    },
+    "Lid closed": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крышка закрыта"
+          }
+        }
+      }
+    },
+    "Lid opened": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крышка открыта"
+          }
+        }
+      }
+    },
     "MacBetterDisplay": {
       "extractionState": "manual"
+    },
+    "MacBetterDisplay is published under the MIT license. Bundled third-party notices: THIRD_PARTY_NOTICES.md.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacBetterDisplay распространяется под лицензией MIT. Уведомления сторонних разработчиков: THIRD_PARTY_NOTICES.md."
+          }
+        }
+      }
     },
     "Main": {
       "localizations": {
@@ -295,6 +755,56 @@
         }
       }
     },
+    "Main display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основной дисплей"
+          }
+        }
+      }
+    },
+    "Match": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадение"
+          }
+        }
+      }
+    },
+    "Mirror": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркало"
+          }
+        }
+      }
+    },
+    "Mirror and dim": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркалирование и затемнение"
+          }
+        }
+      }
+    },
+    "Mirroring": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркалирование"
+          }
+        }
+      }
+    },
     "Mirrors %@": {
       "extractionState": "manual",
       "localizations": {
@@ -302,6 +812,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Зеркалирует %@"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим"
           }
         }
       }
@@ -337,6 +857,16 @@
         }
       }
     },
+    "No DDC channel for this display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого дисплея нет канала DDC"
+          }
+        }
+      }
+    },
     "No current mode": {
       "localizations": {
         "ru": {
@@ -367,6 +897,76 @@
         }
       }
     },
+    "No rules yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правил пока нет"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл"
+          }
+        }
+      }
+    },
+    "Otherwise displays that a profile or the menu switched off are switched back on when the Mac wakes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иначе дисплеи, выключенные профилем или меню, будут включены обратно при пробуждении."
+          }
+        }
+      }
+    },
+    "Plugged into power": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питание от сети"
+          }
+        }
+      }
+    },
+    "Port": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт"
+          }
+        }
+      }
+    },
+    "Position": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Положение"
+          }
+        }
+      }
+    },
     "Power": {
       "localizations": {
         "ru": {
@@ -383,6 +983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Управление питанием недоступно в этой версии macOS"
+          }
+        }
+      }
+    },
+    "Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профиль"
           }
         }
       }
@@ -457,6 +1067,36 @@
         }
       }
     },
+    "Remove Display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать дисплей"
+          }
+        }
+      }
+    },
+    "Repository": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Репозиторий"
+          }
+        }
+      }
+    },
+    "Reset Arrangement": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить расположение"
+          }
+        }
+      }
+    },
     "Resolution": {
       "localizations": {
         "ru": {
@@ -487,12 +1127,52 @@
         }
       }
     },
+    "Rule": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правило"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила"
+          }
+        }
+      }
+    },
+    "Running on battery": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Питание от батареи"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить"
+          }
+        }
+      }
+    },
+    "Save Arrangement as Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить расположение как профиль"
           }
         }
       }
@@ -513,6 +1193,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить текущее как профиль…"
+          }
+        }
+      }
+    },
+    "Save as Profile…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить как профиль…"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено"
+          }
+        }
+      }
+    },
+    "Select a profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите профиль"
           }
         }
       }
@@ -550,12 +1260,42 @@
         }
       }
     },
+    "Shown in the menu and the window instead of the system name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отображается в меню и окне вместо системного имени."
+          }
+        }
+      }
+    },
     "Software": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Программная"
+          }
+        }
+      }
+    },
+    "Startup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск"
+          }
+        }
+      }
+    },
+    "Switch off using": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключать через"
           }
         }
       }
@@ -580,12 +1320,52 @@
         }
       }
     },
+    "Test DDC": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить DDC"
+          }
+        }
+      }
+    },
+    "Testing…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяю…"
+          }
+        }
+      }
+    },
     "The built-in display is already off with the lid closed": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Встроенный экран и так выключен с закрытой крышкой"
+          }
+        }
+      }
+    },
+    "The quiet period after the displays stop changing, so macOS finishes its own reconfiguration first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза после остановки изменений дисплеев — macOS завершает свою перенастройку."
+          }
+        }
+      }
+    },
+    "This tab is under construction": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта вкладка в разработке"
           }
         }
       }
@@ -606,6 +1386,186 @@
           "stringUnit": {
             "state": "translated",
             "value": "Включить звук"
+          }
+        }
+      }
+    },
+    "Update from Current State": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить из текущего состояния"
+          }
+        }
+      }
+    },
+    "Vendor:Product": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Производитель:Продукт"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия"
+          }
+        }
+      }
+    },
+    "Volume": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Громкость"
+          }
+        }
+      }
+    },
+    "Wake": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пробуждение"
+          }
+        }
+      }
+    },
+    "ambiguous — the same model is connected twice": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "неоднозначность — два одинаковых монитора"
+          }
+        }
+      }
+    },
+    "brightness": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "яркость"
+          }
+        }
+      }
+    },
+    "clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сбросить"
+          }
+        }
+      }
+    },
+    "connected, no known controls": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "подключён, известных органов управления нет"
+          }
+        }
+      }
+    },
+    "exact match with the current displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "точное совпадение с текущими дисплеями"
+          }
+        }
+      }
+    },
+    "extra displays connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "подключены лишние дисплеи"
+          }
+        }
+      }
+    },
+    "macOS": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS"
+          }
+        }
+      }
+    },
+    "missing displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "некоторые дисплеи отсутствуют"
+          }
+        }
+      }
+    },
+    "mute": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "звук"
+          }
+        }
+      }
+    },
+    "none": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нет"
+          }
+        }
+      }
+    },
+    "not available": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "недоступен"
+          }
+        }
+      }
+    },
+    "not connected": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не подключён"
+          }
+        }
+      }
+    },
+    "volume": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "громкость"
           }
         }
       }

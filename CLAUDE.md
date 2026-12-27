@@ -12,16 +12,20 @@ source of truth for types and `PLAN.md` for decisions; fix the discrepancy in th
 
 ## Current state
 
-Phase 5 is complete (branch `phase-5-profiles-and-triggers`): profiles (`Profile`/
-`DisplayConfig` model, `ProfileStore` with migrations/import/export, capture, matcher,
-planner, verifier), staged applier with confirmation and verify-retry through
-`ApplyCoordinator`, event sources (`DisplaySetSource`, `LidSource`, `PowerSourceSource`,
-`AppLaunchSource`, wake forwarding), pure `TriggerEngine` + `TriggerRunner` (debounce,
-cooldown, suppression), menu Profiles section with save sheet and auto-apply toggle.
-244 tests. `CGDisplaySetDisplayMain` does not exist on macOS 27 (private-apis.md) —
-main-display promotion is skipped. Acceptance criteria marked **[user]** are pending
-confirmation by a human. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID
-has not been created. Next step: [phase 6](docs/phases/06-hotkeys.md) — hotkeys.
+Phase 7 is complete (branch `phase-7-settings-window`, merged): the settings window
+(General / Displays / Arrangement / Profiles / Rules / About — hotkey parts cut by the
+user's scope decision), `ArrangementEditor` snapping/push-out math, display aliases,
+login-item toggle, profile and rule editors. Phase 5 (profiles, applier, triggers, menu
+section) is merged. 253 tests. The user accepted both phases on 2026-12-27 (manual apply
+with the Keep panel, auto-apply on replug, brightness restored by apply, lid rule via the
+Rules tab, dragging arrangement matching System Settings, window/Dock behavior, settings
+survive restart); the optional "battery → 50 %" rule check was not run. `CGDisplaySetDisplayMain`
+does not exist on macOS 27 (private-apis.md) — main-display promotion is skipped. The wake
+path has a «something must be lit» net after the dark-wake report of 2026-12-27
+(PowerWatchdog). Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not
+been created. Phases 6 (hotkeys) and 9 (input switching) are skipped by the user's
+decision (2026-12-27). Next step: [phase 8](docs/phases/08-polish-and-release.md) —
+polish, onboarding, diagnostics, release.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 

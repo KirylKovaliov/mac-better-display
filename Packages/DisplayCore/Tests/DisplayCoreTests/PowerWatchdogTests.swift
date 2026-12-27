@@ -189,4 +189,25 @@ struct PowerWatchdogTests {
         subject.watchdog.systemDidWake()
         #expect(subject.skyLight.calls.isEmpty)  // re-disabling would leave zero displays
     }
+
+    @Test func wakeRescuesADarkBuiltinEvenWithNoRecordsLeft() {
+        // The user's scenario (2026-12-27): sleep with the built-in disabled, unplug
+        // the externals while asleep, wake up — nothing is lit and the registry may
+        // have lost the record; zero lit displays after a wake is always wrong.
+        let subject = makeSubject("wake-rescue")
+        let darkBuilt = makePowerDisplay(1, builtin: true, active: false, power: .offSkyLight)
+        subject.refreshBox.handler = { SystemSnapshot(displays: [darkBuilt]) }
+        subject.watchdog.systemDidWake()
+        #expect(subject.skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
+    }
+
+    @Test func wakeRescueStandsDownWithTheLidClosed() {
+        // Clamshell with the lid shut: enabling the built-in saves nobody, the user
+        // wakes with externals attached and the normal paths take over.
+        let subject = makeSubject("wake-lid")
+        let darkBuilt = makePowerDisplay(1, builtin: true, active: false, power: .offSkyLight)
+        subject.refreshBox.handler = { SystemSnapshot(displays: [darkBuilt], lidClosed: true) }
+        subject.watchdog.systemDidWake()
+        #expect(subject.skyLight.calls.isEmpty)
+    }
 }

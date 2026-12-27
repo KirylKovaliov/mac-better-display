@@ -181,6 +181,15 @@ All found via `dlsym`, except where noted:
       in `DisplayInventory` (port HPD re-read every 2 s while we keep a display off) is
       what makes the rescue independent of CG noticing. Measured 2026-12-26 14:08: both
       cables out → phantom stamped disconnected → built-in lit again in **0.66 s**.
+- [x] Dark wake (2026-12-27, user report): built-in disabled, sleep, externals unplugged
+      during sleep, wake → panel stayed off. Two facts: the unplugged LGs linger as ghosts
+      `online + on` with `cablePresent = false` until the HPD refresh lands, and the
+      registry can be legitimately empty at wake when the disable was carried across app
+      restarts (quit re-enables, launch purges — the record dies, the CG disable does
+      not). A record-carrying watchdog is then blind, so `systemDidWake()` runs its own
+      «something must be lit» net. Fixed wake trace 16:46: the HPD-triggered snapshot beat
+      `didWakeNotification` by ~2 s and the mid-session rescue fired first; the wake net
+      then confirmed `lit: true`.
 - [ ] Built-in keyboard brightness media keys arrive as `NX_SYSDEFINED` subtype 8: ___.
       (Accessibility is needed for iTerm — see below)
 
