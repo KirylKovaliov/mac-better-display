@@ -121,13 +121,25 @@ public protocol ApplyConfirming: AnyObject {
 /// The panel buttons settle it; «Revert» and the timeout both mean «not kept».
 @MainActor
 public final class PendingChangeConfirmer: ApplyConfirming {
-    public init() {}
+    /// Shows the panel for the created `PendingChange` (the app passes its
+    /// `ConfirmChangePanelController.present`). Without a presenter nobody can
+    /// answer and the timeout reverts — legal for tests only, so it warns.
+    public typealias Presenter = @MainActor (PendingChange) -> Void
+
+    private let present: Presenter?
+
+    public init(present: Presenter? = nil) { self.present = present }
 
     public func keep(description: ChangeDescription, displayToShowOn: CGDirectDisplayID,
                      timeout: Duration) async -> Bool {
         // The applier acts on the returned outcome itself; the actions are empty.
         let pending = PendingChange(description: description, displayToShowOn: displayToShowOn,
                                     timeout: timeout, commit: {}, revert: {})
+        if let present {
+            present(pending)
+        } else {
+            Log.profiles.error("No panel presenter: the change will revert on timeout")
+        }
         let outcome = await pending.waitForOutcome(limit: timeout + .seconds(5))
         // `.cancelled` (the display vanished mid-wait) counts as kept — nothing
         // to revert on (the phase-2 lesson).

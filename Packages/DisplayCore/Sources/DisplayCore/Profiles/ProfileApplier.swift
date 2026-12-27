@@ -123,7 +123,7 @@ public final class ProfileApplier: ProfileApplying {
 
         if confirm {
             report.confirmationShown = true
-            let kept = await confirmKeeping(plan: plan, before: working)
+            let kept = await confirmKeeping(plan: plan, before: working, profile: profile)
             report.kept = kept
             if !kept {
                 revert(to: working)
@@ -284,18 +284,15 @@ public final class ProfileApplier: ProfileApplying {
     /// switch displays off (docs/reference/core-api.md). Configuration already
     /// happened with `.forSession`; «Keep» commits it permanently, «Revert» or a
     /// timeout restores the «before» state.
-    private func confirmKeeping(plan: [PlanStep], before: SystemSnapshot) async -> Bool {
-        guard let description = confirmationDescription(for: plan, in: before) else {
+    private func confirmKeeping(plan: [PlanStep], before: SystemSnapshot,
+                                profile: Profile) async -> Bool {
+        guard let description = confirmationDescription(for: plan, profile: profile) else {
             return true
         }
         let timeout = Duration.seconds(
             settings.double(forKey: AppSettings.Key.confirmTimeoutSeconds, default: 20))
-        let showOn: CGDirectDisplayID
-        switch description {
-        case .mode(let id, _): showOn = id
-        case .power(let id, _): showOn = id
-        }
-        let kept = await confirmer.keep(description: description, displayToShowOn: showOn,
+        let kept = await confirmer.keep(description: description,
+                                        displayToShowOn: description.displayID,
                                         timeout: timeout)
         if kept {
             // «Keep»: re-push the session-scoped configuration permanently.
@@ -314,18 +311,19 @@ public final class ProfileApplier: ProfileApplying {
         return kept
     }
 
-    private func confirmationDescription(for plan: [PlanStep], in snapshot: SystemSnapshot)
-        -> ChangeDescription? {
+    private func confirmationDescription(for plan: [PlanStep],
+                                         profile: Profile) -> ChangeDescription? {
+        // The panel names the profile; the first mode/disable target only picks
+        // the display the panel appears on.
         for step in plan {
             if case .configure(let batch) = step,
-               let (id, spec) = batch.modes.sorted(by: { $0.key < $1.key }).first {
-                return .mode(displayID: id, mode: spec)
+               let (id, _) = batch.modes.sorted(by: { $0.key < $1.key }).first {
+                return .profile(displayID: id, name: profile.name)
             }
         }
         for step in plan {
             if case .disable(let id) = step {
-                let name = snapshot.display(id)?.identity.productName ?? ""
-                return .power(displayID: id, name: name)
+                return .profile(displayID: id, name: profile.name)
             }
         }
         return nil

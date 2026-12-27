@@ -58,9 +58,15 @@ final class AppModel {
         brightnessRouter = BrightnessRouter(hub: inv.hub, inventory: inv, ddc: ddcManager,
                                             gamma: gammaDimmer, settings: settings)
         profileStore = ProfileStore()
+        let panel = confirmPanel
         let applier = ProfileApplier(system: system, power: powerController, snapshots: inv,
                                      waiter: HubReconfigurationWaiter(hub: inv.hub),
                                      brightness: brightnessRouter, volume: ddcManager,
+                                     confirmer: PendingChangeConfirmer(present: { change in
+                                         // The applier's «Keep?» panel is the same HUD
+                                         // the menu mode/power paths use.
+                                         panel.present(change)
+                                     }),
                                      settings: settings)
         profileCoordinator = ApplyCoordinator(applier: applier)
         displaySetSource = DisplaySetSource(hub: inv.hub)

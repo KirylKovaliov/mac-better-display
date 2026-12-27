@@ -277,7 +277,9 @@ up: yes for `manualMenu`, `hotkey`, `settings` when the plan changes modes or di
 displays (then the batch is first pushed with `.forSession` and «Keep» re-commits it
 `.permanently`); no for `rule`, `autoApply`, `launch` (their safety is ensured by
 `PowerGuard` and `PowerWatchdog`). The panel itself sits behind the `ApplyConfirming`
-seam (`PendingChangeConfirmer` in production) so the flow is testable without the
+seam (`PendingChangeConfirmer` in production; the app injects a presenter that shows
+its confirmation panel, otherwise nobody can answer and the timeout reverts) so the
+flow is testable without the
 static `PendingChange`. Displays the profile wants switched on are enabled first
 (stage A), then the hub is given a quiet period, the snapshot is retaken and the rest
 of the plan is re-planned against it — display ids change when a display wakes. After

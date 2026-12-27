@@ -242,6 +242,16 @@
         }
       }
     },
+    "Keep These Settings?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставить эти настройки?"
+          }
+        }
+      }
+    },
     "Keep This Mode?": {
       "localizations": {
         "ru": {
