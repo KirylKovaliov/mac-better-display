@@ -10,6 +10,9 @@ import Observation
 final class AppModel {
     /// Latest inventory snapshot; updated through the hub at `.ui` priority.
     private(set) var snapshot = SystemSnapshot.empty
+    /// User name aliases (Settings → Displays, docs/phases/07 §7.3), keyed by
+    /// `DisplayIdentity.key`.
+    private(set) var displayAliases: [String: String] = [:]
     /// Panel for the change currently awaiting Keep/Revert (phase 2).
     let confirmPanel = ConfirmChangePanelController()
 
@@ -113,6 +116,7 @@ final class AppModel {
         if powerStore.purgeRelitAfterLaunch(with: inventory.snapshot) > 0 {
             inventory.refresh()
         }
+        displayAliases = Self.decodeAliases(settings)
         observeWake()
         observeScreenSleep()
     }
@@ -297,10 +301,12 @@ final class AppModel {
         confirmPanel.present(change)
     }
 
-    /// Display name chain (task 1.3): system localized name → EDID product name →
-    /// generic "Display <id>". The built-in panel has no framebuffer ProductName, and
-    /// inactive (mirrored) displays are absent from `NSScreen.screens`, hence the chain.
+    /// Display name chain (task 1.3): user alias → system localized name → EDID
+    /// product name → generic "Display <id>". The built-in panel has no framebuffer
+    /// ProductName, and inactive (mirrored) displays are absent from `NSScreen.screens`,
+    /// hence the chain.
     func displayName(for display: DisplayState) -> String {
+        if let alias = displayAliases[display.identity.key], !alias.isEmpty { return alias }
         if let screen = NSScreen.screens.first(where: { screenDisplayID($0) == display.id }) {
             let name = screen.localizedName
             if !name.isEmpty { return name }
@@ -313,6 +319,64 @@ final class AppModel {
         }
         return String(format: NSLocalizedString("Display %@", comment: "fallback display name"),
                       "0x" + String(display.id, radix: 16, uppercase: true))
+    }
+
+    // MARK: - Settings (phase 7)
+
+    /// User alias for a display (`nil` when unset); empty strings clear it.
+    func setAlias(_ alias: String?, for identity: DisplayIdentity) {
+        var map = displayAliases
+        let trimmed = alias?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            map[identity.key] = nil
+        } else {
+            map[identity.key] = trimmed
+        }
+        displayAliases = map
+        persistAliases(map)
+    }
+
+    private func persistAliases(_ map: [String: String]) {
+        if let data = try? JSONEncoder().encode(map) {
+            settings.set(data, forKey: AppSettings.Key.displayAliases)
+        }
+    }
+
+    static func decodeAliases(_ settings: AppSettings) -> [String: String] {
+        guard let data = settings.data(forKey: AppSettings.Key.displayAliases) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }
+
+    /// Global «switch off via» method (docs/phases/03): `auto` prefers SkyLight.
+    var powerMethod: PowerMethod {
+        get { settings.string(forKey: AppSettings.Key.powerMethod)
+            .flatMap(PowerMethod.init(rawValue:)) ?? .auto }
+        set { settings.set(newValue.rawValue, forKey: AppSettings.Key.powerMethod) }
+    }
+
+    func brightnessMethodOverride(for identity: DisplayIdentity) -> BrightnessMethod? {
+        brightnessRouter.methodOverride(for: identity)
+    }
+
+    func setBrightnessMethodOverride(_ method: BrightnessMethod?, for identity: DisplayIdentity) {
+        brightnessRouter.setMethodOverride(method, for: identity)
+    }
+
+    /// Result of the «Test DDC» button (docs/phases/07 §7.3): one VCP brightness read.
+    enum DDCProbe: Sendable {
+        case ok(DDCValue)
+        case noChannel
+        case failed(String)
+    }
+
+    func probeDDC(for display: DisplayState) async -> DDCProbe {
+        guard let channel = ddcManager.channel(for: display.identity) else { return .noChannel }
+        do {
+            return .ok(try await channel.read(VCPCode.brightness.rawValue))
+        } catch {
+            Log.ddc.debug("probe failed: \(String(describing: error), privacy: .public)")
+            return .failed(String(describing: error))
+        }
     }
 
     // MARK: - Profiles (phase 5)

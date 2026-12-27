@@ -21,12 +21,32 @@
         }
       }
     },
+    "Alias": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Псевдоним"
+          }
+        }
+      }
+    },
     "All displays": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Все дисплеи"
+          }
+        }
+      }
+    },
+    "Applies to switching any display off.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применяется к выключению любого дисплея."
           }
         }
       }
@@ -81,12 +101,32 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически"
+          }
+        }
+      }
+    },
     "Brightness": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Яркость"
+          }
+        }
+      }
+    },
+    "Brightness: %1$d of %2$d": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яркость: %1$d из %2$d"
           }
         }
       }
@@ -141,6 +181,16 @@
         }
       }
     },
+    "Control": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "ru": {
@@ -171,6 +221,16 @@
         }
       }
     },
+    "Currently: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сейчас: %@"
+          }
+        }
+      }
+    },
     "DDC": {
       "localizations": {
         "ru": {
@@ -197,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Удалить?"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробности"
           }
         }
       }
@@ -278,6 +348,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Внешние дисплеи следуют яркости встроенного, сохраняя каждое своё смещение."
+          }
+        }
+      }
+    },
+    "Failed: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка: %@"
           }
         }
       }
@@ -425,6 +505,16 @@
         }
       }
     },
+    "Mirror and dim": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркалирование и затемнение"
+          }
+        }
+      }
+    },
     "Mirrors %@": {
       "extractionState": "manual",
       "localizations": {
@@ -467,6 +557,16 @@
         }
       }
     },
+    "No DDC channel for this display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого дисплея нет канала DDC"
+          }
+        }
+      }
+    },
     "No current mode": {
       "localizations": {
         "ru": {
@@ -503,6 +603,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Иначе дисплеи, выключенные профилем или меню, будут включены обратно при пробуждении."
+          }
+        }
+      }
+    },
+    "Port": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт"
           }
         }
       }
@@ -710,6 +820,16 @@
         }
       }
     },
+    "Shown in the menu and the window instead of the system name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отображается в меню и окне вместо системного имени."
+          }
+        }
+      }
+    },
     "Software": {
       "localizations": {
         "ru": {
@@ -730,6 +850,16 @@
         }
       }
     },
+    "Switch off using": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключать через"
+          }
+        }
+      }
+    },
     "Sync external displays with the built-in": {
       "localizations": {
         "ru": {
@@ -746,6 +876,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Системная"
+          }
+        }
+      }
+    },
+    "Test DDC": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить DDC"
+          }
+        }
+      }
+    },
+    "Testing…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверяю…"
           }
         }
       }
@@ -800,6 +950,16 @@
         }
       }
     },
+    "Vendor:Product": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Производитель:Продукт"
+          }
+        }
+      }
+    },
     "Version": {
       "localizations": {
         "ru": {
@@ -810,12 +970,72 @@
         }
       }
     },
+    "brightness": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "яркость"
+          }
+        }
+      }
+    },
+    "connected, no known controls": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "подключён, известных органов управления нет"
+          }
+        }
+      }
+    },
     "macOS": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "macOS"
+          }
+        }
+      }
+    },
+    "mute": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "звук"
+          }
+        }
+      }
+    },
+    "none": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "нет"
+          }
+        }
+      }
+    },
+    "not available": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "недоступен"
+          }
+        }
+      }
+    },
+    "volume": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "громкость"
           }
         }
       }
