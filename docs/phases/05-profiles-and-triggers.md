@@ -155,13 +155,16 @@ If stage A is empty, go straight to stage B.
 
 ## Acceptance criteria
 
-- [ ] **[user]** Saved a profile "two LGs + built-in off", changed
-      the arrangement manually, applied the profile from the menu — everything came back, including brightness.
+- [x] **[user]** Saved a profile "two LGs + built-in off", changed
+      the arrangement manually, applied the profile from the menu — everything came back, including brightness
+      (confirmed 2026-12-27).
 - [x] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
       applied itself within ≤ 3 s (confirmed 2026-12-27, `apply … (autoApply)` in the log).
-- [ ] **[user]** The rule "lid opened → profile X" fires.
+- [x] **[user]** The rule "lid opened → profile X" fires (confirmed 2026-12-27
+      through the phase-7 Rules tab).
 - [ ] **[user]** The rule "running on battery → brightness 50 %" (partial profile)
-      fires and does not touch the arrangement.
+      fires and does not touch the arrangement. (Optional check; the Rules editor
+      from phase 7 makes it easy — not run on 2026-12-27.)
 - [x] Applying a profile does not trigger another auto-apply (`DisplaySetSource` skips
       `causedByApply`, the coordinator suppresses events for 2 s after an apply, the engine
       adds a 5 s per-rule cooldown; covered by `TriggerRunnerTests` and

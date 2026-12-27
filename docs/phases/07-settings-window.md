@@ -83,10 +83,10 @@ to export diagnostics (stage 8).
 
 ## Acceptance criteria
 
-- [ ] **[user]** The arrangement can be changed by dragging and applied; the result
-      matches System Settings → Displays.
-- [ ] **[user]** A profile is created, edited (mode, brightness) and
-      applied from the window.
-- [ ] **[user]** The window opens above other apps; the Dock icon appears
-      only while the window is open.
-- [ ] All settings survive an app restart.
+- [x] **[user]** The arrangement can be changed by dragging and applied; the result
+      matches System Settings → Displays (confirmed 2026-12-27).
+- [x] **[user]** A profile is created, edited (mode, brightness) and
+      applied from the window (confirmed 2026-12-27).
+- [x] **[user]** The window opens above other apps; the Dock icon appears
+      only while the window is open (confirmed 2026-12-27).
+- [x] All settings survive an app restart (confirmed 2026-12-27).
