@@ -11,6 +11,16 @@
         }
       }
     },
+    "A mirror follows its source": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркало следует за источником"
+          }
+        }
+      }
+    },
     "About": {
       "localizations": {
         "ru": {
@@ -51,6 +61,16 @@
         }
       }
     },
+    "Apply": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить"
+          }
+        }
+      }
+    },
     "Apply after a pause of": {
       "localizations": {
         "ru": {
@@ -61,12 +81,32 @@
         }
       }
     },
+    "Applying…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применяю…"
+          }
+        }
+      }
+    },
     "Arrangement": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Расположение"
+          }
+        }
+      }
+    },
+    "Arrangement %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположение %@"
           }
         }
       }
@@ -221,6 +261,16 @@
         }
       }
     },
+    "Could not save the profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить профиль"
+          }
+        }
+      }
+    },
     "Currently: %@": {
       "localizations": {
         "ru": {
@@ -308,6 +358,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Дисплеи: %@"
+          }
+        }
+      }
+    },
+    "Drag to arrange": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетащите, чтобы изменить расположение"
           }
         }
       }
@@ -505,12 +565,32 @@
         }
       }
     },
+    "Main display": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основной дисплей"
+          }
+        }
+      }
+    },
     "Mirror and dim": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Зеркалирование и затемнение"
+          }
+        }
+      }
+    },
+    "Mirroring": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зеркалирование"
           }
         }
       }
@@ -717,6 +797,16 @@
         }
       }
     },
+    "Reset Arrangement": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить расположение"
+          }
+        }
+      }
+    },
     "Resolution": {
       "localizations": {
         "ru": {
@@ -767,6 +857,16 @@
         }
       }
     },
+    "Save Arrangement as Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить расположение как профиль"
+          }
+        }
+      }
+    },
     "Save Current as Profile": {
       "localizations": {
         "ru": {
@@ -783,6 +883,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить текущее как профиль…"
+          }
+        }
+      }
+    },
+    "Save as Profile…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить как профиль…"
+          }
+        }
+      }
+    },
+    "Saved": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено"
           }
         }
       }

@@ -379,6 +379,43 @@ final class AppModel {
         }
     }
 
+    /// Applies the arrangement canvas (docs/phases/07 §7.4) as a temporary profile
+    /// of power/main/origin only — modes, mirrors and DDC are left untouched.
+    func applyArrangement(name: String, frames: [CGDirectDisplayID: CGRect],
+                          main: CGDirectDisplayID) async throws {
+        guard let profile = arrangementProfile(name: name, frames: frames, main: main) else { return }
+        _ = try await profileCoordinator.apply(profile, reason: .settings)
+    }
+
+    /// Saves the canvas as a stored profile without applying it.
+    @discardableResult
+    func saveArrangement(name: String, autoApply: Bool, frames: [CGDirectDisplayID: CGRect],
+                         main: CGDirectDisplayID) -> Bool {
+        guard var profile = arrangementProfile(name: name, frames: frames, main: main) else {
+            return false
+        }
+        profile.autoApply = autoApply
+        return profileStore.save(profile: profile)
+    }
+
+    private func arrangementProfile(name: String, frames: [CGDirectDisplayID: CGRect],
+                                    main: CGDirectDisplayID) -> Profile? {
+        guard let mainFrame = frames[main] else { return nil }
+        var rows: [DisplayConfig] = []
+        for display in snapshot.displays
+        where display.mirrorOf == nil && display.cablePresent != false
+            && frames[display.id] != nil {
+            let frame = frames[display.id]!
+            let origin = Point(x: Double(frame.minX - mainFrame.minX),
+                               y: Double(frame.minY - mainFrame.minY))
+            rows.append(DisplayConfig(identity: display.identity,
+                                      enabled: display.powerState == .on,
+                                      isMain: display.id == main, origin: origin))
+        }
+        guard !rows.isEmpty else { return nil }
+        return Profile(name: name, autoApply: false, displays: rows)
+    }
+
     // MARK: - Profiles (phase 5)
 
     /// Global «Auto-apply profiles» switch: pauses both auto-apply and rules

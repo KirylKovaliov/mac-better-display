@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Placeholder panes while tasks 7.4–7.6 land one commit at a time.
+/// Placeholder panes until task 7.5/7.6 land.
 private struct UnderConstruction: View {
     var body: some View {
         VStack(spacing: 8) {
@@ -12,10 +12,6 @@ private struct UnderConstruction: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-}
-
-struct ArrangementTab: View {
-    var body: some View { UnderConstruction() }
 }
 
 struct ProfilesTab: View {
