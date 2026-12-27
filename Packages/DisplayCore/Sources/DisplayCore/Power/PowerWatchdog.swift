@@ -24,6 +24,8 @@ public final class PowerWatchdog {
     private let refresh: @MainActor () -> SystemSnapshot
 
     private var token: SubscriptionToken?
+    /// Wake-time «something must be lit» retries (2026-12-27).
+    private var wakeLitTask: Task<Void, Never>?
     /// In-flight rescue with retries (2026-12-25: one enable right after launch failed
     /// with a transient CG error while the same call a minute later succeeded).
     private var rescueTask: Task<Void, Never>?
@@ -53,27 +55,58 @@ public final class PowerWatchdog {
     public func stop() {
         token?.cancel()
         token = nil
+        wakeLitTask?.cancel()
+        wakeLitTask = nil
     }
 
     /// Called by the app on `NSWorkspace.didWakeNotification`.
     public func systemDidWake() {
         let intent = registry.records
         let snapshot = refresh()
-        guard settings.bool(forKey: AppSettings.Key.keepBuiltinOffAfterWake, default: true) else {
-            return
-        }
-        for record in intent {
-            // Still off (record survived the reconcile) — nothing the system did to undo.
-            guard registry.record(matching: record.identity) == nil else { continue }
-            guard let display = snapshot.display(record.lastDisplayID), display.isActive else { continue }
-            // Without a lit partner re-disabling would leave zero displays; the record
-            // is already gone, so the display simply stays on.
-            let hasLitPartner = snapshot.displays.contains {
-                $0.identity != record.identity && $0.isLit
+        let lit = snapshot.displays.contains(where: \.isLit)
+        Log.power.info("after wake: \(snapshot.displays.count, privacy: .public) displays, lit: \(lit, privacy: .public), records: \(intent.count, privacy: .public)")
+        if settings.bool(forKey: AppSettings.Key.keepBuiltinOffAfterWake, default: true) {
+            for record in intent {
+                // Still off (record survived the reconcile) — nothing the system did to undo.
+                guard registry.record(matching: record.identity) == nil else { continue }
+                guard let display = snapshot.display(record.lastDisplayID), display.isActive else { continue }
+                // Without a lit partner re-disabling would leave zero displays; the record
+                // is already gone, so the display simply stays on.
+                let hasLitPartner = snapshot.displays.contains {
+                    $0.identity != record.identity && $0.isLit
+                }
+                guard hasLitPartner else { continue }
+                Log.power.info("after wake: system re-enabled 0x\(String(format: "%x", record.lastDisplayID), privacy: .public), re-applying the off intent")
+                _ = controller.setEnabled(false, displayID: record.lastDisplayID, in: snapshot)
             }
-            guard hasLitPartner else { continue }
-            Log.power.info("after wake: system re-enabled 0x\(String(format: "%x", record.lastDisplayID), privacy: .public), re-applying the off intent")
-            _ = controller.setEnabled(false, displayID: record.lastDisplayID, in: snapshot)
+        }
+        // The safety net for the user's scenario (2026-12-27): sleep with a disabled
+        // built-in, pull the externals while asleep, wake up — CG can keep the panel
+        // off and the registry may no longer remember why. Zero lit displays after
+        // a wake is always wrong, records or not.
+        if !wakeLitCheck(snapshot) { scheduleWakeRetries() }
+    }
+
+    /// One «something must be lit» check; true when there is nothing to do.
+    /// Skipped with the lid closed — enabling the built-in behind a shut lid saves
+    /// nobody, and clamshell users wake with externals attached.
+    @discardableResult
+    private func wakeLitCheck(_ snapshot: SystemSnapshot) -> Bool {
+        guard !snapshot.lidClosed else { return true }
+        guard !snapshot.displays.contains(where: \.isLit) else { return true }
+        Log.power.warning("after wake: no lit display left, forcing one on")
+        return controller.rescueEnable(in: snapshot)
+    }
+
+    private func scheduleWakeRetries() {
+        wakeLitTask?.cancel()
+        wakeLitTask = Task { [weak self] in
+            guard let self else { return }
+            for _ in 0 ..< 2 {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { return }
+                if self.wakeLitCheck(self.refresh()) { return }
+            }
         }
     }
 

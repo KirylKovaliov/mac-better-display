@@ -155,14 +155,20 @@ public final class PowerController {
 
     /// Rescue switch for `PowerWatchdog`: enable the built-in record first, then any
     /// other; stops at the first success. Returns whether a display was enabled.
+    /// With an empty registry — the system can carry a disable across sleep after the
+    /// record was forgotten, and wake is exactly when the user then sits in the dark —
+    /// fall back to the built-in itself: when nothing is lit, lighting it is right.
     @discardableResult
     public func rescueEnable(in snapshot: SystemSnapshot) -> Bool {
         let candidates = registry.records
-        guard let pick = candidates.first(where: { $0.identity.isBuiltin }) ?? candidates.first else {
+        if let pick = candidates.first(where: { $0.identity.isBuiltin }) ?? candidates.first {
+            if case .success = enable(displayID: pick.lastDisplayID, in: snapshot) { return true }
             return false
         }
-        if case .success = enable(displayID: pick.lastDisplayID, in: snapshot) { return true }
-        return false
+        guard let builtin = snapshot.displays.first(where: { $0.identity.isBuiltin && !$0.isLit }),
+              case .success = enable(displayID: builtin.id, in: snapshot)
+        else { return false }
+        return true
     }
 
     /// Quit and emergency reset: switch every remembered display back on
