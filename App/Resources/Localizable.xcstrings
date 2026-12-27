@@ -11,12 +11,42 @@
         }
       }
     },
+    "About": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О программе"
+          }
+        }
+      }
+    },
     "All displays": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Все дисплеи"
+          }
+        }
+      }
+    },
+    "Apply after a pause of": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применять после паузы"
+          }
+        }
+      }
+    },
+    "Arrangement": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположение"
           }
         }
       }
@@ -91,6 +121,16 @@
         }
       }
     },
+    "Confirmation": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждение"
+          }
+        }
+      }
+    },
     "Connect an external display first": {
       "localizations": {
         "ru": {
@@ -117,6 +157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Скопировать диагностику"
+          }
+        }
+      }
+    },
+    "Could not change the login item: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось изменить элемент входа: %@"
           }
         }
       }
@@ -172,6 +222,16 @@
         }
       }
     },
+    "Displays": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дисплеи"
+          }
+        }
+      }
+    },
     "Displays: %@": {
       "localizations": {
         "ru": {
@@ -218,6 +278,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Внешние дисплеи следуют яркости встроенного, сохраняя каждое своё смещение."
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основные"
+          }
+        }
+      }
+    },
+    "How long a manual change waits for “Keep” before it reverts.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сколько ручное изменение ждёт «Оставить», прежде чем откатится."
           }
         }
       }
@@ -282,8 +362,58 @@
         }
       }
     },
+    "Keep built-in displays off after wake": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставлять встроенные дисплеи выключенными после пробуждения"
+          }
+        }
+      }
+    },
+    "Keep/Revert timeout": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тайм-аут подтверждения"
+          }
+        }
+      }
+    },
+    "Launch at login": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускать при входе"
+          }
+        }
+      }
+    },
+    "License": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лицензия"
+          }
+        }
+      }
+    },
     "MacBetterDisplay": {
       "extractionState": "manual"
+    },
+    "MacBetterDisplay is published under the MIT license. Bundled third-party notices: THIRD_PARTY_NOTICES.md.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MacBetterDisplay распространяется под лицензией MIT. Уведомления сторонних разработчиков: THIRD_PARTY_NOTICES.md."
+          }
+        }
+      }
     },
     "Main": {
       "localizations": {
@@ -363,6 +493,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Профилей пока нет"
+          }
+        }
+      }
+    },
+    "Otherwise displays that a profile or the menu switched off are switched back on when the Mac wakes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иначе дисплеи, выключенные профилем или меню, будут включены обратно при пробуждении."
           }
         }
       }
@@ -457,6 +597,16 @@
         }
       }
     },
+    "Repository": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Репозиторий"
+          }
+        }
+      }
+    },
     "Resolution": {
       "localizations": {
         "ru": {
@@ -483,6 +633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Откат через %lld с"
+          }
+        }
+      }
+    },
+    "Rules": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила"
           }
         }
       }
@@ -560,6 +720,16 @@
         }
       }
     },
+    "Startup": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск"
+          }
+        }
+      }
+    },
     "Sync external displays with the built-in": {
       "localizations": {
         "ru": {
@@ -590,6 +760,26 @@
         }
       }
     },
+    "The quiet period after the displays stop changing, so macOS finishes its own reconfiguration first.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза после остановки изменений дисплеев — macOS завершает свою перенастройку."
+          }
+        }
+      }
+    },
+    "This tab is under construction": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта вкладка в разработке"
+          }
+        }
+      }
+    },
     "Turn off this display": {
       "localizations": {
         "ru": {
@@ -606,6 +796,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Включить звук"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия"
+          }
+        }
+      }
+    },
+    "macOS": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS"
           }
         }
       }
