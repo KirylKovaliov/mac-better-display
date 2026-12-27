@@ -18,10 +18,13 @@ planner, verifier), staged applier with confirmation and verify-retry through
 `ApplyCoordinator`, event sources (`DisplaySetSource`, `LidSource`, `PowerSourceSource`,
 `AppLaunchSource`, wake forwarding), pure `TriggerEngine` + `TriggerRunner` (debounce,
 cooldown, suppression), menu Profiles section with save sheet and auto-apply toggle.
-244 tests. `CGDisplaySetDisplayMain` does not exist on macOS 27 (private-apis.md) —
-main-display promotion is skipped. Acceptance criteria marked **[user]** are pending
-confirmation by a human. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID
-has not been created. Next step: [phase 6](docs/phases/06-hotkeys.md) — hotkeys.
+246 tests. `CGDisplaySetDisplayMain` does not exist on macOS 27 (private-apis.md) —
+main-display promotion is skipped. The user confirmed manual apply with the Keep panel
+and auto-apply on replug (2026-12-27); the rules acceptance criteria wait for the phase-7
+rules editor. Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not
+been created. Phases 6 (hotkeys) and 9 (input switching) are skipped by the user's
+decision (2026-12-27). Next step: [phase 7](docs/phases/07-settings-window.md) —
+settings window without hotkeys.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 
