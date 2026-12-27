@@ -141,7 +141,7 @@ public struct Profile: Codable, Hashable, Sendable, Identifiable {
 // MARK: - Trigger rules
 
 /// What a rule reacts to (docs/reference/data-model.md, «Rules (triggers)»).
-public enum TriggerEvent: String, Codable, Sendable {
+public enum TriggerEvent: String, Codable, Sendable, CaseIterable {
     case displaySetChanged
     case lidOpened
     case lidClosed

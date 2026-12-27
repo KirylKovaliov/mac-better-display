@@ -470,6 +470,18 @@ final class AppModel {
         return profileStore.save(profile: profile) ? profile : nil
     }
 
+    /// «Update from Current State» (docs/phases/07 §7.5): re-captures keeping the
+    /// profile's id, name and flags, so the store replaces it in place.
+    @discardableResult
+    func updateProfileFromCurrent(_ profile: Profile) -> Bool {
+        var fresh = ProfileCapture.make(name: profile.name, autoApply: profile.autoApply,
+                                        from: snapshot,
+                                        brightness: brightnessLevels, volume: volumeLevels)
+        fresh.id = profile.id
+        fresh.createdAt = profile.createdAt
+        return profileStore.save(profile: fresh)
+    }
+
     @discardableResult
     func deleteProfile(_ id: UUID) -> Bool {
         profileStore.deleteProfile(id: id)
