@@ -98,6 +98,13 @@ struct ConfirmChangeView: View {
                 Text(name)
                     .font(.body)
                     .foregroundStyle(.secondary)
+            case .profile(_, let name):
+                // Profile apply (docs/phases/05, §5.5): «Оставить профиль “X”?».
+                Text("Keep These Settings?")
+                    .font(.headline)
+                Text(name)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
             }
             Text("Reverting in \(secondsLeft) s")
                 .font(.callout.monospacedDigit())

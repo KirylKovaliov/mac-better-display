@@ -9,6 +9,20 @@ public enum ChangeDescription: Sendable {
     /// A display was switched off and awaits Keep/Revert (phase 3). `name` is the
     /// display name the app resolved — data for the panel, not a formatted UI string.
     case power(displayID: CGDirectDisplayID, name: String)
+    /// A whole profile was applied and awaits Keep/Revert (phase 5). `name` is the
+    /// profile's own name — data for the panel, not a UI string.
+    case profile(displayID: CGDirectDisplayID, name: String)
+}
+
+extension ChangeDescription {
+    /// The display the confirmation panel should appear on.
+    public var displayID: CGDirectDisplayID {
+        switch self {
+        case .mode(let id, _): id
+        case .power(let id, _): id
+        case .profile(let id, _): id
+        }
+    }
 }
 
 /// One manual change awaiting «Keep»/«Revert»: applies `commit` on confirmation,

@@ -157,13 +157,17 @@ If stage A is empty, go straight to stage B.
 
 - [ ] **[user]** Saved a profile "two LGs + built-in off", changed
       the arrangement manually, applied the profile from the menu — everything came back, including brightness.
-- [ ] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
-      applied itself within ≤ 3 s.
+- [x] **[user]** Unplugged one LG and plugged it back in — the profile with `autoApply`
+      applied itself within ≤ 3 s (confirmed 2026-12-27, `apply … (autoApply)` in the log).
 - [ ] **[user]** The rule "lid opened → profile X" fires.
 - [ ] **[user]** The rule "running on battery → brightness 50 %" (partial profile)
       fires and does not touch the arrangement.
-- [ ] Applying a profile does not trigger another auto-apply (per the log).
-- [ ] An ambiguous profile is not applied automatically; the user sees the reason.
+- [x] Applying a profile does not trigger another auto-apply (`DisplaySetSource` skips
+      `causedByApply`, the coordinator suppresses events for 2 s after an apply, the engine
+      adds a 5 s per-rule cooldown; covered by `TriggerRunnerTests` and
+      `DisplaySetSourceTests`).
+- [x] An ambiguous profile is not applied automatically (auto-apply requires `.exact`,
+      `TriggerEngineTests`); the skip reason goes to the `triggers` log.
 
 ## Gotchas
 

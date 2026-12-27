@@ -103,6 +103,13 @@ Known behavior (verified by the phase 3 spikes, 2026-12-22, details in `hardware
 - The main display can also be turned off: `main` moves to another active display
   automatically, and moves back on return (S2). We keep an explicit `makeMain` to choose
   which display becomes the main one.
+- **`CGDisplaySetDisplayMain` does not exist on macOS 27 (arm64)** — probed with `dlsym`
+  against CoreGraphics and with `dyld_info -exports` against CoreGraphics and SkyLight
+  (2026-12-26); the SkyLight candidates (`CGSSetMainDisplayID`, `SLSSetMainDisplayID`,
+  `CGSConfigureDisplayMain`, `CGSAssignMainDisplay`) are absent too. `DisplaySystem.setMain`
+  still tries to load it (from CoreGraphics, then SkyLight) and returns `.notImplemented`
+  when it is missing: the applier logs and skips the promotion — macOS promotes another
+  display itself when the main one goes off, so this degrades, it does not break.
 - Sleep/wake does not reset the disabled state; **if no external displays are left, macOS
   does not turn the built-in display back on itself** — hence `reenableOnQuit` on by
   default and the watchdog.
@@ -165,6 +172,22 @@ IOKit — and is not needed: reads and writes on a freshly created service work 
 logs a missing symbol as an error, and two fake errors per launch pollute the console.
 
 Protocol details and service-to-display matching: `ddc.md`.
+
+## IOKit: lid (clamshell) notifications
+
+`LidSource` subscribes with `IOServiceAddInterestNotification(kIOGeneralInterest)` on
+`IOPMrootDomain`. Findings (macOS 27.3, 2026-12-26):
+
+- `kIOPMMessageClamshellStateChange` **does not exist in the SDK** (not in
+  `IOPMLib.h`, not exported). There is no message constant to filter on, so the source
+  re-reads `AppleClamshellState` from `IOPMrootDomain` on *every* interest message and
+  emits only when the value actually flipped; hub snapshots reconcile a missed edge.
+- Swift imports the interest callback **without** the C `target` argument:
+  `(refcon, service, messageType, messageArgument)`.
+- There is no `IOServiceRemoveInterestNotification` in scope: the token is an
+  `io_object_t`, `IOObjectRelease(token)` removes the subscription.
+- Feeding `IONotificationPortGetRunLoopSource` to `CFRunLoopGetMain()` lets the C
+  callback use `MainActor.assumeIsolated`.
 
 ## Public APIs that are easy to mistake for private ones
 
