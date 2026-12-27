@@ -109,6 +109,9 @@ struct MenuContent: View {
 private struct ProfilesSection: View {
     @Environment(AppModel.self) private var model
     @State private var showSaveSheet = false
+    /// Row whose trash was clicked once — the button becomes «Delete?» and the
+    /// second click removes (a mis-click must not destroy a profile).
+    @State private var pendingDelete: UUID?
 
     var body: some View {
         @Bindable var model = model
@@ -130,27 +133,30 @@ private struct ProfilesSection: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(profiles) { profile in
-                    Button {
-                        model.applyProfile(profile)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: profile.id == current
-                                  ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(profile.id == current ? Color.accentColor
-                                                                       : Color.secondary)
-                            Text(profile.name)
-                            if profile.autoApply {
-                                Text("Auto")
-                                    .font(.caption2)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(.quaternary, in: Capsule())
+                    HStack(spacing: 6) {
+                        Button {
+                            model.applyProfile(profile)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: profile.id == current
+                                      ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(profile.id == current
+                                                           ? Color.accentColor : Color.secondary)
+                                Text(profile.name)
+                                if profile.autoApply {
+                                    Text("Auto")
+                                        .font(.caption2)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(.quaternary, in: Capsule())
+                                }
+                                Spacer(minLength: 0)
                             }
-                            Spacer(minLength: 0)
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        deleteControl(for: profile)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             Button {
@@ -162,6 +168,32 @@ private struct ProfilesSection: View {
         .padding(10)
         .sheet(isPresented: $showSaveSheet) {
             SaveProfileSheet()
+        }
+    }
+
+    /// Trash with a second-click confirmation; it reverts after 5 s of silence.
+    @ViewBuilder
+    private func deleteControl(for profile: Profile) -> some View {
+        if pendingDelete == profile.id {
+            Button("Delete?") {
+                model.deleteProfile(profile.id)
+                pendingDelete = nil
+            }
+            .buttonStyle(.borderless)
+            .tint(.red)
+            .task(id: profile.id) {
+                try? await Task.sleep(for: .seconds(5))
+                if pendingDelete == profile.id { pendingDelete = nil }
+            }
+        } else {
+            Button {
+                pendingDelete = profile.id
+            } label: {
+                Image(systemName: "trash")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Delete Profile")
         }
     }
 }

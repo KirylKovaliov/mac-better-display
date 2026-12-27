@@ -131,6 +131,26 @@
         }
       }
     },
+    "Delete Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить профиль"
+          }
+        }
+      }
+    },
+    "Delete?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить?"
+          }
+        }
+      }
+    },
     "Disabled": {
       "localizations": {
         "ru": {
