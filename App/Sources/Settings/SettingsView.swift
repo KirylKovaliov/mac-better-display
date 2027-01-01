@@ -21,7 +21,14 @@ struct SettingsView: View {
             AboutTab()
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
-        .frame(minWidth: 720, minHeight: 520)
+        // Constant ideal size for every tab: the Settings scene resizes the window to
+        // the selected tab's content, and while that resize animates the toolbar tab
+        // bar's hit areas lag behind their drawing — clicks land on a different tab
+        // (user report 2027-01-01: «Rules» click lands on «General»). With one ideal
+        // size shared by all tabs the window never resizes on switch, and the bar
+        // stays exact. The window remains user-resizable (max is .infinity).
+        .frame(minWidth: 720, idealWidth: 720, maxWidth: .infinity,
+               minHeight: 520, idealHeight: 520, maxHeight: .infinity)
         .background(SettingsWindowTracker())
     }
 }
