@@ -231,6 +231,16 @@
         }
       }
     },
+    "Auto-apply — profiles switch themselves when you plug displays in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоприменение — профили включаются сами, когда вы подключаете дисплеи."
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ru": {
@@ -247,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Яркость"
+          }
+        }
+      }
+    },
+    "Brightness and volume — DDC/CI for externals, system control for the built-in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яркость и громкость — DDC/CI для внешних, системное управление для встроенного."
           }
         }
       }
@@ -281,12 +301,32 @@
         }
       }
     },
+    "Built-in display off — with a watchdog so you never sit in the dark.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключение встроенного дисплея — со сторожем, который не даст остаться в темноте."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Отмена"
+          }
+        }
+      }
+    },
+    "Collecting…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбор…"
           }
         }
       }
@@ -431,6 +471,16 @@
         }
       }
     },
+    "Diagnostics": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностика"
+          }
+        }
+      }
+    },
     "Disabled": {
       "localizations": {
         "ru": {
@@ -552,6 +602,16 @@
         }
       }
     },
+    "Export Diagnostics…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать диагностику…"
+          }
+        }
+      }
+    },
     "External displays follow the built-in brightness, keeping each display's offset.": {
       "localizations": {
         "ru": {
@@ -578,6 +638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Основные"
+          }
+        }
+      }
+    },
+    "Get Started": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать"
           }
         }
       }
@@ -887,6 +957,16 @@
         }
       }
     },
+    "No permissions are required: everything works through standard system APIs.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешения не нужны: всё работает через стандартные системные API."
+          }
+        }
+      }
+    },
     "No profiles yet": {
       "localizations": {
         "ru": {
@@ -923,6 +1003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Вкл"
+          }
+        }
+      }
+    },
+    "Open Login Items…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть «Объекты входа»…"
           }
         }
       }
@@ -1013,6 +1103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Профили"
+          }
+        }
+      }
+    },
+    "Profiles — save displays, modes and brightness, apply in one click.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили — сохраняйте дисплеи, режимы и яркость, применяйте одним кликом."
           }
         }
       }
@@ -1147,6 +1247,16 @@
         }
       }
     },
+    "Run the app from /Applications (scripts/install.sh) to enable launch at login.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустите приложение из /Applications (scripts/install.sh), чтобы включить запуск при входе."
+          }
+        }
+      }
+    },
     "Running on battery": {
       "localizations": {
         "ru": {
@@ -1173,6 +1283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить расположение как профиль"
+          }
+        }
+      }
+    },
+    "Save Current State as Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить текущее состояние как профиль"
           }
         }
       }
@@ -1213,6 +1333,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранено"
+          }
+        }
+      }
+    },
+    "Saved: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено: %@"
+          }
+        }
+      }
+    },
+    "Saves a JSON report: versions, displays without serial numbers, private API availability, DDC services and recent log lines.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраняет JSON-отчёт: версии, дисплеи без серийных номеров, доступность приватных API, сервисы DDC и последние строки журнала."
           }
         }
       }
@@ -1340,6 +1480,16 @@
         }
       }
     },
+    "The app lives in the menu bar — the icon opens everything.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение живёт в строке меню — все функции открываются по клику на значок."
+          }
+        }
+      }
+    },
     "The built-in display is already off with the lid closed": {
       "localizations": {
         "ru": {
@@ -1440,6 +1590,16 @@
         }
       }
     },
+    "Welcome to MacBetterDisplay": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добро пожаловать в MacBetterDisplay"
+          }
+        }
+      }
+    },
     "ambiguous — the same model is connected twice": {
       "localizations": {
         "ru": {
@@ -1506,6 +1666,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS"
+          }
+        }
+      }
+    },
+    "macOS has listed MacBetterDisplay in Login Items but not enabled it — approve it there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS добавил MacBetterDisplay в «Объекты входа», но не включил его — подтвердите там."
           }
         }
       }

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        # GitHub's macOS runners already point xcode-select at the full Xcode;
+        # this pins the path our scripts assume (CLT alone cannot build the app).
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: scripts/generate.sh
+
+      - name: Test DisplayCore
+        run: swift test --package-path Packages/DisplayCore
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild build \
+            -project MacBetterDisplay.xcodeproj \
+            -scheme MacBetterDisplay \
+            -configuration Release \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO

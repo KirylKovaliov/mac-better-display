@@ -63,6 +63,16 @@ mapping, DDC capabilities, the last 2 hours of subsystem logs via
 ## Acceptance criteria
 
 - [ ] **[user]** The app starts at login.
-- [ ] CI is green on a clean clone.
-- [ ] The README allows building the project from scratch without reading the history.
-- [ ] The diagnostics export contains no serial numbers (a test on the serializer).
+- [ ] CI is green on a clean clone (verifies after merge to `main`).
+- [x] The README allows building the project from scratch without reading the
+      history (scripts verified locally: generate, test, unsigned Release build).
+- [x] The diagnostics export contains no serial numbers (`DiagnosticsTests`:
+      serial, alphanumeric serial, UUID and their decimal/hex forms never reach
+      the JSON; the settings dump skips `key`-based dictionaries).
+
+Note: README screenshots are pending — the agent has no screen-recording
+permission; add them from a user-supplied capture before publishing.
+
+Scope notes (2027-01-01): onboarding lists no permissions (Accessibility would
+only be needed for media keys — phase 6 skipped; the app posts no notifications);
+the optional menu-bar slash icon is not done (stays `display.2`).

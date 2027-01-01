@@ -12,16 +12,31 @@ struct GeneralTab: View {
     @AppStorage(AppSettings.Key.confirmTimeoutSeconds) private var confirmTimeout = 20.0
     @AppStorage(AppSettings.Key.autoApplyEnabled) private var autoApplyEnabled = true
     @AppStorage(AppSettings.Key.autoApplyDelaySeconds) private var autoApplyDelay = 1.5
-    @State private var loginItemEnabled = SMAppService.mainApp.status == .enabled
+    @State private var loginItemStatus = SMAppService.mainApp.status
     @State private var loginItemErrorText: String?
+    /// `SMAppService.mainApp` registers the app by its current path, so the toggle
+    /// only makes sense from `/Applications` (docs/phases/08-polish-and-release.md, 8.1).
+    private let fromApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
 
     var body: some View {
         Form {
             Section("Startup") {
                 Toggle("Launch at login", isOn: Binding(
-                    get: { loginItemEnabled },
+                    get: { loginItemStatus == .enabled },
                     set: { setLoginItem($0) }
                 ))
+                .disabled(!fromApplications)
+                if !fromApplications {
+                    Text("Run the app from /Applications (scripts/install.sh) to enable launch at login.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                if loginItemStatus == .requiresApproval {
+                    Text("macOS has listed MacBetterDisplay in Login Items but not enabled it — approve it there.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                }
                 if let loginItemErrorText {
                     Text(loginItemErrorText)
                         .font(.callout)
@@ -72,6 +87,8 @@ struct GeneralTab: View {
         }
         .formStyle(.grouped)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The user may approve or revoke us in System Settings while the tab is closed.
+        .onAppear { loginItemStatus = SMAppService.mainApp.status }
     }
 
     private func setLoginItem(_ enabled: Bool) {
@@ -81,7 +98,7 @@ struct GeneralTab: View {
             } else {
                 try SMAppService.mainApp.unregister()
             }
-            loginItemEnabled = enabled
+            loginItemStatus = SMAppService.mainApp.status
             loginItemErrorText = nil
         } catch {
             Log.settings.error("Login item change failed: \(String(describing: error), privacy: .public)")

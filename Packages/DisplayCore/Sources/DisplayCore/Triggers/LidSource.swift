@@ -17,6 +17,7 @@ public final class LidSource: EventSource {
     private var hubSubscription: SubscriptionToken?
 
     private var notifyPort: IONotificationPortRef?
+    private var runLoopSource: CFRunLoopSource?
     private var rootService: io_service_t = 0
     private var token: io_object_t = 0
     /// nil while unknown: the first read establishes the state without an event.
@@ -43,6 +44,12 @@ public final class LidSource: EventSource {
         if token != 0 {
             IOObjectRelease(token)
             token = 0
+        }
+        // `IONotificationPortDestroy` demands the run loop source be removed first
+        // (IOKit contract; destroying with a live source can crash during teardown).
+        if let runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+            self.runLoopSource = nil
         }
         if let notifyPort {
             IONotificationPortDestroy(notifyPort)
@@ -71,9 +78,9 @@ public final class LidSource: EventSource {
         }
         // The notification port feeds the main run loop, so the C callback runs on
         // the main thread and `MainActor.assumeIsolated` in it is sound.
-        CFRunLoopAddSource(CFRunLoopGetMain(),
-                           IONotificationPortGetRunLoopSource(port).takeUnretainedValue(),
-                           .commonModes)
+        let source = IONotificationPortGetRunLoopSource(port).takeUnretainedValue()
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        runLoopSource = source
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         var token: io_object_t = 0
         // Swift imports the interest callback without the C `target` argument:
@@ -86,6 +93,8 @@ public final class LidSource: EventSource {
             MainActor.assumeIsolated { source.evaluate() }
         }, refcon, &token)
         guard kr == KERN_SUCCESS else {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+            runLoopSource = nil
             IONotificationPortDestroy(port)
             IOObjectRelease(service)
             Log.triggers.error("IOServiceAddInterestNotification failed (\\(kr)); lid triggers disabled")
