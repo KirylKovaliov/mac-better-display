@@ -6,6 +6,12 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- The built-in display no longer disappears from the app after quitting while the
+  displays are asleep: if turning it back on fails, the app now retries once and keeps
+  remembering the display, so it can be turned on after the next launch.
+
 ## [0.1.0] — 2027-01-01
 
 First public build. Everything below ships in this release.

@@ -190,6 +190,14 @@ All found via `dlsym`, except where noted:
       «something must be lit» net. Fixed wake trace 16:46: the HPD-triggered snapshot beat
       `didWakeNotification` by ~2 s and the mid-session rescue fired first; the wake net
       then confirmed `lit: true`.
+- [x] Enable can fail while the displays sleep (2027-01-01, app trace): built-in disabled,
+      displays idle-asleep since 13:15:04, app quit → SkyLight logged "Waiting for previous
+      reconfig to complete" for about 8 s, then `CGSConfigureDisplayEnabled(true)` returned
+      the undocumented CG error **1014** and the panel stayed off. `reenableAll` cleared the
+      registry anyway, so nothing knew about the built-in any more: it was missing from the
+      online list, from the menu, and the profile containing it stopped auto-applying
+      (`noExactAutoApply`) across relaunches. `mbd-probe power on 0x1` brought it back.
+      Since then a record is dropped only after a successful enable.
 - [ ] Built-in keyboard brightness media keys arrive as `NX_SYSDEFINED` subtype 8: ___.
       (Accessibility is needed for iTerm — see below)
 

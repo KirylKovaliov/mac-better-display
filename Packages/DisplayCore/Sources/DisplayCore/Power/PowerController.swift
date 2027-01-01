@@ -172,16 +172,22 @@ public final class PowerController {
     }
 
     /// Quit and emergency reset: switch every remembered display back on
-    /// (docs/phases/03-builtin-power.md, tasks 3.5–3.6). The registry is cleared even
-    /// when a switch fails — without the app running the records only cause confusion.
+    /// (docs/phases/03-builtin-power.md, tasks 3.5–3.6). `enable` drops the record of
+    /// each display it lit; a display that stayed off keeps its record. CG does not list
+    /// a disabled display, so the record is the only way the next launch can show it and
+    /// switch it on (hardware.md, 2027-01-01: clearing it lost the built-in).
+    ///
+    /// One retry only: a failing call can block for seconds, and this runs at quit.
     public func reenableAll(in snapshot: SystemSnapshot) {
         for record in registry.records {
-            let result = enable(displayID: record.lastDisplayID, in: snapshot)
+            var result = enable(displayID: record.lastDisplayID, in: snapshot)
+            if case .failure(.operationFailed) = result {
+                result = enable(displayID: record.lastDisplayID, in: snapshot)
+            }
             if case .failure(let error) = result {
-                Log.power.error("reenable 0x\(String(format: "%x", record.lastDisplayID), privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                Log.power.error("reenable 0x\(String(format: "%x", record.lastDisplayID), privacy: .public) failed, keeping the record: \(String(describing: error), privacy: .public)")
             }
         }
-        registry.removeAll()
     }
 
     // MARK: - Internals
