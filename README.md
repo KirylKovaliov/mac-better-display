@@ -6,7 +6,7 @@ modes, arranges displays, saves profiles and controls monitor brightness and vol
 
 ![Status: beta](https://img.shields.io/badge/status-beta-blue) macOS 15+ · Apple Silicon · MIT
 
-<!-- screenshot: docs/images/menu.png (menu bar panel) -->
+![Menu bar panel: two external monitors on, the built-in display off](docs/images/menu.png)
 
 ## About
 
@@ -55,13 +55,15 @@ what it does. If you need a complete, supported product, use BetterDisplay.
   test the DDC connection.
 - External displays can follow the built-in brightness, each keeping its own offset.
 
+![Displays tab: name, brightness control method and details of a monitor](docs/images/displays.png)
+
 ### Arrangement
 
 - Drag displays on a canvas, as in System Settings. Edges snap, and displays cannot
   overlap.
 - Apply the layout right away or save it as a profile.
 
-<!-- screenshot: docs/images/arrangement.png (Arrangement tab) -->
+![Arrangement tab with two external monitors side by side](docs/images/arrangement.png)
 
 ### Profiles
 
@@ -72,15 +74,11 @@ what it does. If you need a complete, supported product, use BetterDisplay.
 - Profiles marked "Auto" apply when you connect or disconnect displays, but only if the
   connected set matches the profile exactly.
 
-<!-- screenshot: docs/images/profiles.png (Profiles tab) -->
-
 ### Rules
 
 - Apply a profile on an event: the display set changed, lid opened or closed, switched
   to power or battery, wake, app launch.
 - A rule can depend on which displays are connected or absent.
-
-<!-- screenshot: docs/images/rules.png (Rules tab) -->
 
 ### Everything else
 
@@ -91,8 +89,7 @@ what it does. If you need a complete, supported product, use BetterDisplay.
 - **Diagnostics:** export a JSON report without serial numbers.
 - **Languages:** English and Russian.
 
-<!-- screenshot: docs/images/displays.png (Displays tab) -->
-<!-- screenshot: docs/images/general.png (General tab) -->
+![General tab: startup, brightness sync and confirmation settings](docs/images/general.png)
 
 ### Not implemented
 
