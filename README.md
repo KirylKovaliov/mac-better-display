@@ -118,7 +118,7 @@ Other entry points:
 ```bash
 scripts/generate.sh            # (re)generate MacBetterDisplay.xcodeproj
 scripts/build.sh [Debug|Release]
-scripts/test.sh                # DisplayCore unit tests (257)
+scripts/test.sh                # DisplayCore unit tests
 scripts/install.sh             # Release build → /Applications (needed for login item)
 scripts/release.sh             # Release build → dist/MacBetterDisplay-<version>.zip
 ```
@@ -131,14 +131,17 @@ set `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` themselves.
 
 ## Running a downloaded build
 
+Download the ZIP from [Releases](https://github.com/KirylKovaliov/mac-better-display/releases),
+unzip it and move the app to `/Applications`.
+
 Builds are ad-hoc signed and not notarized. On macOS 15+ right-click → Open no
 longer bypasses Gatekeeper: try opening the app once, then allow it in
 **System Settings → Privacy & Security → Open Anyway**. Building it yourself is
 the recommended path.
 
-To use launch at login, run the installed copy: `scripts/install.sh` puts the app
-into `/Applications` (login items register by path), then enable the toggle in
-Settings → General.
+Launch at login works only from `/Applications`, because login items register by path.
+If you build from source, `scripts/install.sh` puts the app there. Then enable the
+toggle in Settings → General.
 
 ## Known limitations
 
