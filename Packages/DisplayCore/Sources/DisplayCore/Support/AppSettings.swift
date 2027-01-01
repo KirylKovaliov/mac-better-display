@@ -29,6 +29,8 @@ public struct AppSettings: @unchecked Sendable {
         // UI (phases 7, 9)
         public static let displayAliases = "displayAliases"
         public static let inputSources = "inputSources"
+        /// First-run onboarding seen (docs/phases/08-polish-and-release.md, task 8.2).
+        public static let onboardingCompleted = "onboardingCompleted"
     }
 
     private let defaults: UserDefaults

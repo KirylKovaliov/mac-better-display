@@ -231,6 +231,16 @@
         }
       }
     },
+    "Auto-apply — profiles switch themselves when you plug displays in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоприменение — профили включаются сами, когда вы подключаете дисплеи."
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "ru": {
@@ -247,6 +257,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Яркость"
+          }
+        }
+      }
+    },
+    "Brightness and volume — DDC/CI for externals, system control for the built-in.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Яркость и громкость — DDC/CI для внешних, системное управление для встроенного."
           }
         }
       }
@@ -277,6 +297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Встроенный дисплей"
+          }
+        }
+      }
+    },
+    "Built-in display off — with a watchdog so you never sit in the dark.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключение встроенного дисплея — со сторожем, который не даст остаться в темноте."
           }
         }
       }
@@ -612,6 +642,16 @@
         }
       }
     },
+    "Get Started": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать"
+          }
+        }
+      }
+    },
     "How long a manual change waits for “Keep” before it reverts.": {
       "localizations": {
         "ru": {
@@ -917,6 +957,16 @@
         }
       }
     },
+    "No permissions are required: everything works through standard system APIs.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешения не нужны: всё работает через стандартные системные API."
+          }
+        }
+      }
+    },
     "No profiles yet": {
       "localizations": {
         "ru": {
@@ -1053,6 +1103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Профили"
+          }
+        }
+      }
+    },
+    "Profiles — save displays, modes and brightness, apply in one click.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Профили — сохраняйте дисплеи, режимы и яркость, применяйте одним кликом."
           }
         }
       }
@@ -1223,6 +1283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить расположение как профиль"
+          }
+        }
+      }
+    },
+    "Save Current State as Profile": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить текущее состояние как профиль"
           }
         }
       }
@@ -1410,6 +1480,16 @@
         }
       }
     },
+    "The app lives in the menu bar — the icon opens everything.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приложение живёт в строке меню — все функции открываются по клику на значок."
+          }
+        }
+      }
+    },
     "The built-in display is already off with the lid closed": {
       "localizations": {
         "ru": {
@@ -1506,6 +1586,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Пробуждение"
+          }
+        }
+      }
+    },
+    "Welcome to MacBetterDisplay": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добро пожаловать в MacBetterDisplay"
           }
         }
       }

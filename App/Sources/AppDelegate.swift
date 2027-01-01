@@ -5,6 +5,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    private let welcome = WelcomeWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Launch while holding Option: emergency reset before anything else touches
@@ -13,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.emergencyReset()
         }
         model.start()
+        welcome.showIfNeeded(model: model)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
