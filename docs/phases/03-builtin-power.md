@@ -91,8 +91,11 @@ auto-profile delay, but after coalescing the burst of events (300 ms):
 ### 3.6 App termination
 
 - `AppDelegate.applicationWillTerminate`: if `reenableOnQuit` (on by default) — turn on all
-  displays from `DisabledDisplaysStore` and clear the list. Reason: without a running
+  displays from `DisabledDisplaysStore`. Reason: without a running
   watchdog, unplugged external monitors would leave the user without a screen until logout.
+  A display leaves the list only once it was actually turned on: a failed enable is retried
+  once, and if it still fails the record stays, so the next launch shows the display and can
+  turn it on (changed 2027-01-01, `hardware.md`; the list used to be cleared regardless).
 - If the reconnaissance (phase 1, item 6) shows that macOS itself turns the built-in on when
   no external displays are left, the default can be changed to "off" — record the decision in
   `PLAN.md`.

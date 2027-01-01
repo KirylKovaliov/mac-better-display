@@ -381,7 +381,7 @@ public final class PowerController {
     public func setEnabled(_ enabled: Bool, displayID: CGDirectDisplayID,
                            in: SystemSnapshot) -> Result<Void, Failure>
     @discardableResult public func rescueEnable(in: SystemSnapshot) -> Bool  // watchdog: built-in first
-    public func reenableAll(in: SystemSnapshot)          // quit / emergency reset
+    public func reenableAll(in: SystemSnapshot)          // quit / emergency reset; a display that stayed off keeps its record
 }
 
 /// Registry of displays disabled by us (survives restart, keyed by DisplayIdentity).

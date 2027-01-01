@@ -137,13 +137,55 @@ struct PowerControllerTests {
         #expect(registry.records.isEmpty)
     }
 
-    @MainActor @Test func reenableAllClearsRegistryEvenOnFailure() {
-        let broken = FakePowerController()
-        broken.error = PowerControllerError.methodUnavailable
-        let (subject, registry, _, _) = makeSubject("quit-fail", skyLight: broken)
+    /// A display that could not be lit must stay known, the others are forgotten.
+    @MainActor @Test func reenableAllKeepsTheRecordOfADisplayThatStayedOff() {
+        let (subject, registry, skyLight, _) = makeSubject("quit-fail")
+        let built = makePowerDisplay(1, builtin: true)
+        skyLight.failuresLeft = [1: .max]
+        registry.add(makePowerRecord(built))
+        registry.add(makePowerRecord(makePowerDisplay(2)))
+
+        subject.reenableAll(in: .empty)
+        #expect(skyLight.calls.map(\.displayID) == [2])
+        #expect(registry.records.map(\.identity) == [built.identity])
+    }
+
+    @MainActor @Test func reenableAllRetriesATransientFailureOnce() {
+        let (subject, registry, skyLight, _) = makeSubject("quit-retry")
+        skyLight.failuresLeft = [1: 1]
         registry.add(makePowerRecord(makePowerDisplay(1, builtin: true)))
 
         subject.reenableAll(in: .empty)
+        #expect(skyLight.calls == [.init(enabled: true, displayID: 1, savedBrightness: nil)])
         #expect(registry.records.isEmpty)
+    }
+
+    /// 2027-01-01: quitting while the displays slept failed to light the built-in; the
+    /// next launch must still know about it and be able to switch it on.
+    @MainActor @Test func failedReenableAtQuitIsRecoverableAfterRelaunch() {
+        let settings = testSettings("mbd.tests.power-controller.quit-relaunch")
+        let built = makePowerDisplay(1, builtin: true)
+        let external = makePowerDisplay(2, main: true)
+        let asleep = FakePowerController()
+        asleep.error = DisplaySystemError.cgError(.cannotComplete)
+        let beforeQuit = DisabledDisplaysStore(settings: settings)
+        beforeQuit.add(makePowerRecord(built))
+        PowerController(settings: settings, registry: beforeQuit, skyLight: asleep,
+                        mirrorDim: FakePowerController(method: .mirrorDim))
+            .reenableAll(in: SystemSnapshot(displays: [external]))
+
+        // Relaunch: CG still lists only the external.
+        let snapshot = SystemSnapshot(displays: [external])
+        let afterLaunch = DisabledDisplaysStore(settings: settings)
+        #expect(afterLaunch.purgeRelitAfterLaunch(with: snapshot) == 0)
+        #expect(afterLaunch.records.map(\.identity) == [built.identity])
+
+        let skyLight = FakePowerController()
+        let relaunched = PowerController(settings: settings, registry: afterLaunch,
+                                         skyLight: skyLight,
+                                         mirrorDim: FakePowerController(method: .mirrorDim))
+        #expect(isSuccess(relaunched.setEnabled(true, displayID: 1, in: snapshot)))
+        #expect(skyLight.calls.map(\.displayID) == [1])
+        #expect(afterLaunch.records.isEmpty)
     }
 }

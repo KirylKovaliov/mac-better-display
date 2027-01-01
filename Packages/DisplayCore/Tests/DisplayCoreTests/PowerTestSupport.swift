@@ -77,6 +77,8 @@ final class FakePowerController: PowerControlling {
     var isAvailable: Bool
     var method: PowerMethod
     var error: Error?
+    /// Display ids whose next N calls throw, then succeed again (transient CG errors).
+    var failuresLeft: [CGDirectDisplayID: Int] = [:]
     private(set) var calls: [Call] = []
 
     init(isAvailable: Bool = true, method: PowerMethod = .skyLight) {
@@ -87,6 +89,10 @@ final class FakePowerController: PowerControlling {
     func setEnabled(_ enabled: Bool, display: DisplayState, in snapshot: SystemSnapshot,
                     saved: DisabledDisplayRecord?) throws {
         if let error { throw error }
+        if let left = failuresLeft[display.id], left > 0 {
+            failuresLeft[display.id] = left - 1
+            throw DisplaySystemError.cgError(.cannotComplete)
+        }
         calls.append(Call(enabled: enabled, displayID: display.id,
                           savedBrightness: saved?.savedBrightness))
     }
