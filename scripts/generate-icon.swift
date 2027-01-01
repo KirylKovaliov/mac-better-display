@@ -106,7 +106,7 @@ for entry in entries {
 let images = entries.map { """
     {
       "filename" : "\($0.name).png",
-      "idiom" : "macOS",
+      "idiom" : "mac",
       "scale" : "\($0.scale)",
       "size" : "\($0.point)"
     }
