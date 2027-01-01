@@ -957,6 +957,16 @@
         }
       }
     },
+    "Open Login Items…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть «Объекты входа»…"
+          }
+        }
+      }
+    },
     "Otherwise displays that a profile or the menu switched off are switched back on when the Mac wakes.": {
       "localizations": {
         "ru": {
@@ -1173,6 +1183,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Правила"
+          }
+        }
+      }
+    },
+    "Run the app from /Applications (scripts/install.sh) to enable launch at login.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустите приложение из /Applications (scripts/install.sh), чтобы включить запуск при входе."
           }
         }
       }
@@ -1556,6 +1576,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS"
+          }
+        }
+      }
+    },
+    "macOS has listed MacBetterDisplay in Login Items but not enabled it — approve it there.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS добавил MacBetterDisplay в «Объекты входа», но не включил его — подтвердите там."
           }
         }
       }
