@@ -291,6 +291,16 @@
         }
       }
     },
+    "Collecting…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбор…"
+          }
+        }
+      }
+    },
     "Condition": {
       "localizations": {
         "ru": {
@@ -431,6 +441,16 @@
         }
       }
     },
+    "Diagnostics": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностика"
+          }
+        }
+      }
+    },
     "Disabled": {
       "localizations": {
         "ru": {
@@ -548,6 +568,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Событие"
+          }
+        }
+      }
+    },
+    "Export Diagnostics…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспортировать диагностику…"
           }
         }
       }
@@ -1213,6 +1243,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранено"
+          }
+        }
+      }
+    },
+    "Saved: %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено: %@"
+          }
+        }
+      }
+    },
+    "Saves a JSON report: versions, displays without serial numbers, private API availability, DDC services and recent log lines.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраняет JSON-отчёт: версии, дисплеи без серийных номеров, доступность приватных API, сервисы DDC и последние строки журнала."
           }
         }
       }

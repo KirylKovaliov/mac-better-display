@@ -487,6 +487,38 @@ final class AppModel {
         profileStore.deleteProfile(id: id)
     }
 
+    // MARK: - Diagnostics (phase 8)
+
+    /// Assembles the report (serials scrubbed by `Diagnostics`), shows the save panel
+    /// and writes the file. Log reading runs off-main: OSLogStore iteration is slow.
+    func exportDiagnostics() async -> DiagnosticsFileExport {
+        let logs = await Task.detached(priority: .utility) { DiagnosticsLogs.recent() }.value
+        let info = Bundle.main.infoDictionary
+        let report = Diagnostics.Report(
+            capturedAt: .now,
+            app: Diagnostics.App(
+                name: info?["CFBundleName"] as? String ?? "MacBetterDisplay",
+                version: info?["CFBundleShortVersionString"] as? String ?? "0",
+                build: info?["CFBundleVersion"] as? String ?? "0",
+                bundleID: Bundle.main.bundleIdentifier ?? "?",
+                executablePath: CommandLine.arguments.first ?? "?",
+                fromApplications: Bundle.main.bundlePath.hasPrefix("/Applications/"),
+                macOS: ProcessInfo.processInfo.operatingSystemVersionString
+            ),
+            settings: settings.diagnosticDump(),
+            displays: Diagnostics.entries(from: snapshot),
+            disabledRecords: Diagnostics.records(powerStore.records),
+            symbols: Diagnostics.symbols(using: DlsymResolver()),
+            ddcServices: DDCServiceLocator.services().map {
+                Diagnostics.Service(path: $0.servicePath, portToken: $0.portToken)
+            },
+            profiles: Diagnostics.profiles(profileStore.profiles),
+            ruleCount: profileStore.rules.count,
+            logs: logs
+        )
+        return await DiagnosticsFileExporter.export(report: report)
+    }
+
     /// `CGDirectDisplayID` behind an `NSScreen` (the `NSScreenNumber` device key).
     private func screenDisplayID(_ screen: NSScreen) -> CGDirectDisplayID? {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value

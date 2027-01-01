@@ -63,4 +63,20 @@ public struct AppSettings: @unchecked Sendable {
     public func set(_ value: String, forKey key: String) { defaults.set(value, forKey: key) }
     public func set(_ value: Data, forKey key: String) { defaults.set(value, forKey: key) }
     public func removeObject(forKey key: String) { defaults.removeObject(forKey: key) }
+
+    /// Scalar settings for the diagnostics export (docs/phases/08-polish-and-release.md,
+    /// task 8.4). Dictionaries keyed by `DisplayIdentity.key` are skipped on purpose —
+    /// that key embeds the display serial (`displayAliases`, `brightnessMethodOverride`,
+    /// `brightnessSyncOffsets`, `audioDeviceDisplayMap`, `inputSources`) and so does
+    /// `disabledDisplays`; the report carries sanitized records instead.
+    public func diagnosticDump() -> [String: String] {
+        var dump: [String: String] = [:]
+        for key in [Key.brightnessStep, Key.hotkeyTarget, Key.syncBrightnessWithBuiltin,
+                    Key.interceptMediaKeys, Key.confirmTimeoutSeconds, Key.powerMethod,
+                    Key.keepBuiltinOffAfterWake, Key.reenableOnQuit, Key.autoApplyEnabled,
+                    Key.autoApplyDelaySeconds] {
+            if let value = defaults.object(forKey: key) { dump[key] = String(describing: value) }
+        }
+        return dump
+    }
 }
