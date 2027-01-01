@@ -12,20 +12,20 @@ source of truth for types and `PLAN.md` for decisions; fix the discrepancy in th
 
 ## Current state
 
-Phase 7 is complete (branch `phase-7-settings-window`, merged): the settings window
-(General / Displays / Arrangement / Profiles / Rules / About — hotkey parts cut by the
-user's scope decision), `ArrangementEditor` snapping/push-out math, display aliases,
-login-item toggle, profile and rule editors. Phase 5 (profiles, applier, triggers, menu
-section) is merged. 253 tests. The user accepted both phases on 2026-12-27 (manual apply
-with the Keep panel, auto-apply on replug, brightness restored by apply, lid rule via the
-Rules tab, dragging arrangement matching System Settings, window/Dock behavior, settings
-survive restart); the optional "battery → 50 %" rule check was not run. `CGDisplaySetDisplayMain`
-does not exist on macOS 27 (private-apis.md) — main-display promotion is skipped. The wake
-path has a «something must be lit» net after the dark-wake report of 2026-12-27
-(PowerWatchdog). Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has not
-been created. Phases 6 (hotkeys) and 9 (input switching) are skipped by the user's
-decision (2026-12-27). Next step: [phase 8](docs/phases/08-polish-and-release.md) —
-polish, onboarding, diagnostics, release.
+Phase 8 is complete (branch `phase-8-polish-and-release`, merged): JSON diagnostics
+export with serial scrubbing (tested), launch-at-login install path
+(`scripts/install.sh`, requires approval flow), first-run welcome window, code-rendered
+app icon (`scripts/generate-icon.swift`), LidSource run-loop-source teardown fix,
+README/CHANGELOG/`scripts/release.sh`/CI workflow. 257 tests. All phases are now done
+except the open phase-8 acceptance items: **[user]** start-at-login confirmation
+(install to /Applications first), README screenshots (agent has no screen-recording
+permission), and the first CI run on `main`. Phases 6 (hotkeys) and 9 (input switching)
+are skipped by the user's decision (2026-12-27); `CGDisplaySetDisplayMain` does not
+exist on macOS 27 (private-apis.md) — main-display promotion is skipped. The wake path
+has a «something must be lit» net after the dark-wake report of 2026-12-27
+(PowerWatchdog). Signing is still ad-hoc: `Config/Local.xcconfig` with a Team ID has
+not been created. Next: verify CI on `main`, user acceptance of login-at-login,
+publish release 0.1.0.
 
 Update this section at the end of each phase: which phase is done, what comes next.
 
