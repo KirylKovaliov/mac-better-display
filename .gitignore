@@ -14,3 +14,4 @@ Config/Local.xcconfig
 .DS_Store
 xcuserdata/
 *.xcuserstate
+dist
