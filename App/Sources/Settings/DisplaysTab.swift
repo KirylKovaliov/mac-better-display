@@ -9,7 +9,11 @@ struct DisplaysTab: View {
 
     var body: some View {
         let displays = model.snapshot.displays
-        NavigationSplitView {
+        // Plain HStack master-detail, not `NavigationSplitView`: the Settings scene
+        // already hosts content in its own split view, and a nested one makes the
+        // window's toolbar geometry unstable — clicks on the tab bar land on the
+        // wrong tab once the sidebar appears (user report 2027-01-01).
+        HStack(spacing: 0) {
             List(selection: $selectedKey) {
                 ForEach(displays, id: \.identity.key) { display in
                     VStack(alignment: .leading, spacing: 2) {
@@ -23,15 +27,21 @@ struct DisplaysTab: View {
                     .tag(display.identity.key)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 230)
-        } detail: {
-            if let display = displays.first(where: { $0.identity.key == selectedKey })
-                ?? displays.first {
-                DisplayDetail(display: display)
-                    .id(display.identity.key)  // per-display probe state
-            } else {
-                ContentUnavailableView("No displays found", systemImage: "display")
+            .listStyle(.sidebar)
+            .frame(width: 210)
+
+            Divider()
+
+            Group {
+                if let display = displays.first(where: { $0.identity.key == selectedKey })
+                    ?? displays.first {
+                    DisplayDetail(display: display)
+                        .id(display.identity.key)  // per-display probe state
+                } else {
+                    ContentUnavailableView("No displays found", systemImage: "display")
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

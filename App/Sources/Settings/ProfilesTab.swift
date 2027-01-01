@@ -9,7 +9,9 @@ struct ProfilesTab: View {
     @State private var selectedID: UUID?
 
     var body: some View {
-        NavigationSplitView {
+        // Plain HStack master-detail instead of `NavigationSplitView` — same reason
+        // as in `DisplaysTab`: nested split views break the Settings window's tab bar.
+        HStack(spacing: 0) {
             List(selection: $selectedID) {
                 ForEach(model.profileStore.profiles) { profile in
                     VStack(alignment: .leading, spacing: 2) {
@@ -29,7 +31,8 @@ struct ProfilesTab: View {
                     .tag(profile.id)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 230)
+            .listStyle(.sidebar)
+            .frame(width: 210)
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 6) {
                     Button {
@@ -49,13 +52,18 @@ struct ProfilesTab: View {
                 }
                 .padding([.horizontal, .bottom], 8)
             }
-        } detail: {
-            if let profile = selectedProfile {
-                ProfileDetail(profile: profile)
-                    .id(profile.id)
-            } else {
-                ContentUnavailableView("Select a profile", systemImage: "square.stack.3d.up")
+
+            Divider()
+
+            Group {
+                if let profile = selectedProfile {
+                    ProfileDetail(profile: profile)
+                        .id(profile.id)
+                } else {
+                    ContentUnavailableView("Select a profile", systemImage: "square.stack.3d.up")
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
